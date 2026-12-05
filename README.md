@@ -1,72 +1,146 @@
 # MeatProxy
 
-**Ask ChatGPT instead of using your friend as a meat proxy.**
+**Stop being your friends' meat proxy for AI.**
 
-Live demo: [https://meatproxy.help](https://meatproxy.help)
+Someone texts you a question they could have asked ChatGPT. Paste it into MeatProxy, send back the link, and they get a pixel-perfect ChatGPT page that types their question out for them, then drops them into a real ChatGPT, Claude, Perplexity, or Grok chat with the prompt already filled in.
 
-MeatProxy is a zero-dependency, 1:1 ChatGPT UI parody and AI prompt deeplink generator. Paste the question your friend just texted you, get an auto-copied stealth `/share/:id` link, and let the animated cursor walk them through typing it into ChatGPT, Claude, Perplexity, or Grok.
+- **Live:** [meatproxy.help](https://meatproxy.help)
+- **Example link:** [meatproxy.help/share/Ux7ob2F8](https://meatproxy.help/share/Ux7ob2F8)
+
+Zero runtime dependencies. Runs on plain Node.js locally, or on Cloudflare Workers + D1 in production.
+
+---
 
 ## Features
 
-- **1:1 ChatGPT interface:** Light, dark, and system themes using modern CSS (`light-dark()`, `field-sizing: content`, native `<dialog closedby="any">`, `[popover]`), crisp Lucide SVG icons, and zero emojis.
-- **Stealth `/share/:id` links:** Clean short URLs with ChatGPT OpenGraph previews and a stateless `CompressionStream('deflate-raw')` `/?c=...` fallback when no backend is available.
-- **Multi-AI routing:** Single top-left model picker supporting ChatGPT, ChatGPT Search, ChatGPT Temp Chat, Claude, Perplexity, and Grok.
-- **3 simple tones + Meat Proxy context:** Choose between Sarcastic, Chill, or Brutal playback copy, with an optional "Meat Proxy context" toggle in Settings (on by default) that tells the target AI why they were sent there.
-- **Snappy playback & meme export:** Animated cursor tutorial with pause/skip controls, reduced-motion support, cancelable 5-second auto-open countdown, mobile Universal Link handling, inline counter-roast editing, and PNG meme screenshot export.
-- **Long-prompt safety:** Automatic 1,850-character URL guard with 1-click copy-and-open plus `/raw/:id` plain-text prompt links.
-- **Zero dependencies:** Runs locally on plain Node.js (`server.mjs`) or globally at the edge on Cloudflare Workers + D1 (`worker.js`).
+| Feature | What it does |
+| --- | --- |
+| **1:1 ChatGPT UI** | Faithful ChatGPT layout in light, dark, and system themes, built with modern CSS (`light-dark()`, `field-sizing: content`, native `<dialog>` and `[popover]`) and crisp inline SVG icons. |
+| **Stealth link previews** | `/share/:id` and `/c/:id` render as a plain "ChatGPT - Shared Conversation" OpenGraph / Twitter `summary_large_image` card in Discord, iMessage, Slack, and X. Nothing spoils the joke before the click. |
+| **Animated typing playback** | An animated cursor types the question into the composer and presses send. Pause and skip controls, `prefers-reduced-motion` support, and a cancelable auto-open countdown. |
+| **Meat Proxy prompt context** | Optional (on by default) prompt wrapper that tells the target AI why your friend was sent there, so the answer arrives with a gentle roast. Toggle it in Settings. |
+| **Multi-AI deeplinks** | One model picker for ChatGPT, ChatGPT Search, ChatGPT Temporary Chat, Claude, Perplexity, and Grok. On mobile, links use Universal Links so the native app opens when installed. |
+| **Three tones** | Sarcastic, Chill, or Brutal playback copy. |
+| **Counter-roast editing** | Edit the punchline inline before you send it. |
+| **Meme receipt export** | Copy or download a high-DPI PNG screenshot of the exchange, rendered client-side on `<canvas>`. |
+| **Long-prompt fallback** | Prompts that would push a deeplink past ~1,850 characters get a one-click copy-and-open flow plus a `/raw/:id` plain-text link the AI can fetch. |
+| **Zero-PII stats** | Aggregate counters only (links minted, opens, exports, by AI / tone / wrapper). No prompt text, no IPs, no user IDs. |
 
-## Local Development
+---
 
-Requires Node.js 20+ (no `npm install` needed).
+## Project Structure
+
+| Path | Role |
+| --- | --- |
+| `index.html` | App shell, homepage SEO / OpenGraph / Twitter metadata (between `<!-- OG:START -->` and `<!-- OG:END -->`). |
+| `styles.css` | ChatGPT-accurate theming and layout. |
+| `app.js` | Client app: composer, playback engine, settings, history, sharing. |
+| `presets.js` | AI targets, deeplink builders, prompt wrappers, tone copy. Shared by browser, Node, and Worker. |
+| `receipt.js` | High-DPI PNG meme receipt renderer. |
+| `icons.js` | Inline SVG icon set. |
+| `server.mjs` | Zero-dependency local Node server with JSON file storage in `data/`. |
+| `worker.js` | Cloudflare Worker: API, stealth share embeds, `/raw/:id`, canonical host redirect. |
+| `schema.sql` | D1 schema (`links`, `stats`). |
+| `wrangler.jsonc` | Worker + D1 + static assets config. |
+| `build.mjs` | Syntax-checks every module and copies static assets to `dist/`. |
+| `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`, `site.webmanifest` | Icons and web app manifest. |
+| `og-home.png`, `og-share.png` | 1200x630 social preview cards (homepage and stealth share). |
+| `robots.txt`, `sitemap.xml` | Crawl rules; share, raw, and API routes are disallowed. |
+
+### Routes
+
+| Route | Description |
+| --- | --- |
+| `GET /` | The app. |
+| `GET /share/:id`, `GET /c/:id` | Shared link playback with stealth ChatGPT embed metadata and `noindex, nofollow`. |
+| `GET /raw/:id` | Final prompt as `text/plain` for long-prompt fallback. |
+| `POST /api/links` | Mint a short link. |
+| `GET /api/links/:id` | Fetch a link record. |
+| `POST /api/events` | Increment an aggregate counter. |
+| `GET /api/stats` | Read aggregate counters. |
+
+---
+
+## Quick Start
+
+Requires Node.js 20 or newer. There is nothing to install.
 
 ```bash
+git clone https://github.com/NubsCarson/meatproxy.git
+cd meatproxy
 npm run dev
 ```
 
-Open [http://127.0.0.1:4173](http://127.0.0.1:4173). Local links and aggregate counters are stored in `data/` (gitignored).
+Open [http://127.0.0.1:4173](http://127.0.0.1:4173). Set `PORT` to use a different port. Links and counters are stored locally in `data/` (gitignored).
 
-### Build & Syntax Check
+Build for deployment:
 
 ```bash
 npm run build
 ```
 
-Validates all `.js` / `.mjs` modules with `node --check` and writes static client assets to `dist/`.
+This runs `node --check` on every module and writes the static client to `dist/`.
 
-## Self-Hosting on Cloudflare Workers + D1
+---
 
-1. Install Wrangler (globally or via `npx wrangler`) and sign in:
+## Self-Host on Cloudflare Workers + D1
+
+1. **Sign in to Cloudflare.**
 
    ```bash
    npx wrangler login
    ```
 
-2. Create a D1 database:
+2. **Create a D1 database.**
 
    ```bash
    npx wrangler d1 create meatproxy-db
    ```
 
-3. Copy the returned `database_id` into `wrangler.jsonc` (replacing `REPLACE_WITH_YOUR_D1_DATABASE_ID`). Optionally uncomment the `routes` block in `wrangler.jsonc` to bind a custom domain.
+3. **Configure `wrangler.jsonc`.** Replace `REPLACE_WITH_YOUR_D1_DATABASE_ID` with the `database_id` printed in the previous step.
 
-4. Apply the D1 schema:
+4. **Apply the schema.**
 
    ```bash
    npm run db:migrate
    ```
 
-5. Build and deploy:
+   This runs `npx wrangler d1 execute meatproxy-db --remote --file=schema.sql`.
+
+5. **Build and deploy.**
 
    ```bash
    npm run deploy
    ```
 
-## Privacy & Zero-PII Design
+6. **Attach a custom domain (optional).** Uncomment the `routes` block in `wrangler.jsonc` (add a comma after the closing `]` of `d1_databases`) and set your hostname:
 
-- MeatProxy does not log IP addresses, user agents, cookies, or tracking identifiers.
-- Aggregate counters in `/api/stats` store only anonymous event totals by target AI, tone, and wrapper type — never prompt text or user data.
-- Parody and AI deeplink utility only; not affiliated with OpenAI, Anthropic, Perplexity, or xAI.
+   ```jsonc
+   "routes": [
+     { "pattern": "your-domain.example", "custom_domain": true }
+   ]
+   ```
+
+   Redeploy with `npm run deploy`. Alternatively, add the domain in the Cloudflare dashboard under **Workers & Pages > meatproxy > Settings > Domains & Routes**.
+
+> To keep a private config with your real database ID and routes, copy `wrangler.jsonc` to `wrangler.local.jsonc` (gitignored) and deploy with `npx wrangler deploy -c wrangler.local.jsonc`.
+
+---
+
+## Privacy and Security
+
+- **Aggregate counters only.** Stats are anonymous event totals by AI target, tone, and wrapper. No prompt text is ever counted.
+- **No tracking.** No IP addresses, user agents, cookies, fingerprints, or third-party analytics are logged or stored.
+- **Shared links stay out of search.** `/share/:id` and `/c/:id` send `noindex, nofollow`, and `robots.txt` disallows `/share/`, `/c/`, `/raw/`, and `/api/`.
+- **Locked-down raw prompts.** `/raw/:id` is served as `text/plain` with `Content-Security-Policy: default-src 'none'` and `X-Robots-Tag: noindex`.
+- **Escaped server-side injection.** Link data embedded into HTML is JSON-serialized and escaped (`<`, `>`, `&`, U+2028, U+2029) to prevent script injection; metadata attributes are HTML-escaped.
+- **Not affiliated** with OpenAI, Anthropic, Perplexity, or xAI. MeatProxy is a parody and deeplink utility; all trademarks belong to their owners.
+
+---
+
+## Contributing
+
+Issues and pull requests are welcome at [github.com/NubsCarson/meatproxy](https://github.com/NubsCarson/meatproxy/issues). Run `npm run build` before opening a PR.
 
 ## License
 

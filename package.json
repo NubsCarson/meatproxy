@@ -1,14 +1,39 @@
 {
   "name": "meatproxy",
   "version": "1.0.0",
-  "description": "Ask ChatGPT instead of using your friend as a meat proxy. 1:1 ChatGPT UI parody and AI prompt deeplink generator.",
+  "description": "Stop being your friends' meat proxy for AI. Turn any question into a 1:1 ChatGPT share link that types it out and opens ChatGPT, Claude, Perplexity, or Grok.",
+  "keywords": [
+    "chatgpt",
+    "claude",
+    "perplexity",
+    "grok",
+    "ai",
+    "deeplink",
+    "parody",
+    "prank",
+    "opengraph",
+    "cloudflare-workers",
+    "d1"
+  ],
+  "homepage": "https://meatproxy.help",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NubsCarson/meatproxy.git"
+  },
+  "bugs": {
+    "url": "https://github.com/NubsCarson/meatproxy/issues"
+  },
   "license": "MIT",
   "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "node server.mjs",
     "start": "node server.mjs",
     "build": "node build.mjs",
-    "db:migrate": "wrangler d1 execute meatproxy-db --remote --file=schema.sql",
-    "deploy": "npm run build && wrangler deploy"
+    "db:migrate": "npx wrangler d1 execute meatproxy-db --remote --file=schema.sql",
+    "deploy": "npm run build && npx wrangler deploy"
   }
 }

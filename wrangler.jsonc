@@ -18,7 +18,7 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/share/*", "/c/*", "/raw/*"]
+    "run_worker_first": ["/", "/index.html", "/api/*", "/share/*", "/c/*", "/raw/*"]
   },
   "d1_databases": [
     {
@@ -27,10 +27,14 @@
       "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID"
     }
   ]
-  // Optional: attach a custom domain on Cloudflare
+  // Optional: attach custom domains on Cloudflare (e.g. meatproxy.help)
   // "routes": [
   //   {
-  //     "pattern": "meatproxy.example.com",
+  //     "pattern": "meatproxy.help",
+  //     "custom_domain": true
+  //   },
+  //   {
+  //     "pattern": "www.meatproxy.help",
   //     "custom_domain": true
   //   }
   // ]

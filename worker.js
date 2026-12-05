@@ -7,6 +7,9 @@ import {
   normalizeSpice,
 } from './presets.js';
 
+const CANONICAL_HOST = 'meatproxy.help';
+const WWW_REDIRECT_HOST = 'www.meatproxy.help';
+
 const MAX_BODY_BYTES = 64 * 1024; // 64 KB
 const MAX_QUESTION_LENGTH = 32000;
 const MAX_CUSTOM_WRAPPER_LENGTH = 500;
@@ -43,16 +46,47 @@ const BLOCKED_STATIC_FILES = new Set([
   'license',
 ]);
 
-const SHARE_OG_META_TAGS = [
-  '  <meta property="og:title" content="ChatGPT - Shared Conversation">',
-  '  <meta property="og:description" content="Shared via ChatGPT">',
-  '  <meta property="og:site_name" content="ChatGPT">',
-  '  <meta property="og:type" content="website">',
-  '  <meta name="twitter:card" content="summary">',
-  '  <meta name="twitter:title" content="ChatGPT - Shared Conversation">',
-  '  <meta name="twitter:description" content="Shared via ChatGPT">',
-  '  <meta name="theme-color" content="#212121">',
-].join('\n');
+const SHARE_AI_BRANDS = {
+  chatgpt: {
+    siteName: 'ChatGPT',
+    title: 'ChatGPT - Shared Conversation',
+    description: 'Shared via ChatGPT',
+    imageAlt: 'ChatGPT shared conversation preview',
+  },
+  'chatgpt-search': {
+    siteName: 'ChatGPT',
+    title: 'ChatGPT - Shared Conversation',
+    description: 'Shared via ChatGPT',
+    imageAlt: 'ChatGPT shared conversation preview',
+  },
+  'chatgpt-temp': {
+    siteName: 'ChatGPT',
+    title: 'ChatGPT - Shared Conversation',
+    description: 'Shared via ChatGPT',
+    imageAlt: 'ChatGPT shared conversation preview',
+  },
+  claude: {
+    siteName: 'Claude',
+    title: 'Claude - Shared Conversation',
+    description: 'Shared via Claude',
+    imageAlt: 'Claude shared conversation preview',
+  },
+  perplexity: {
+    siteName: 'Perplexity',
+    title: 'Perplexity - Shared Thread',
+    description: 'Shared via Perplexity',
+    imageAlt: 'Perplexity shared thread preview',
+  },
+  grok: {
+    siteName: 'Grok',
+    title: 'Grok - Shared Conversation',
+    description: 'Shared via Grok',
+    imageAlt: 'Grok shared conversation preview',
+  },
+};
+
+const OG_BLOCK_RE = /[ \t]*<!--\s*OG:START\s*-->[\s\S]*?<!--\s*OG:END\s*-->/i;
+const HEAD_SECTION_RE = /(<head\b[^>]*>)([\s\S]*?)(<\/head>)/i;
 
 /* ==========================================================================
    Structured Logging & Error Helpers
@@ -160,12 +194,134 @@ function serializePayloadForHtmlScript(payload) {
     .replace(/\u2029/g, '\\u2029');
 }
 
-function injectShareHtml(html, payload) {
-  let output = html;
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
 
-  if (/<\/head>/i.test(output)) {
-    output = output.replace(/<\/head>/i, () => `${SHARE_OG_META_TAGS}\n</head>`);
+function getShareBrand(aiId) {
+  return SHARE_AI_BRANDS[aiId] || SHARE_AI_BRANDS.chatgpt;
+}
+
+function buildShareMetaTags({ ai, id, host }) {
+  const brand = getShareBrand(ai);
+  const safeHost = escapeHtml(host || CANONICAL_HOST);
+  const safeId = escapeHtml(id);
+  const safeSiteName = escapeHtml(brand.siteName);
+  const safeTitle = escapeHtml(brand.title);
+  const safeDescription = escapeHtml(brand.description);
+  const safeImageAlt = escapeHtml(brand.imageAlt);
+  const shareUrl = `https://${safeHost}/share/${safeId}`;
+  const imageUrl = `https://${safeHost}/og-share.png`;
+
+  return [
+    '  <!-- OG:START -->',
+    `  <title>${safeTitle}</title>`,
+    `  <meta name="description" content="${safeDescription}">`,
+    '  <meta name="robots" content="noindex, nofollow">',
+    `  <link rel="canonical" href="${shareUrl}">`,
+    '  <meta property="og:type" content="article">',
+    `  <meta property="og:site_name" content="${safeSiteName}">`,
+    `  <meta property="og:title" content="${safeTitle}">`,
+    `  <meta property="og:description" content="${safeDescription}">`,
+    `  <meta property="og:url" content="${shareUrl}">`,
+    `  <meta property="og:image" content="${imageUrl}">`,
+    '  <meta property="og:image:width" content="1200">',
+    '  <meta property="og:image:height" content="630">',
+    '  <meta property="og:image:type" content="image/png">',
+    `  <meta property="og:image:alt" content="${safeImageAlt}">`,
+    '  <meta name="twitter:card" content="summary_large_image">',
+    `  <meta name="twitter:title" content="${safeTitle}">`,
+    `  <meta name="twitter:description" content="${safeDescription}">`,
+    `  <meta name="twitter:image" content="${imageUrl}">`,
+    `  <meta name="twitter:image:alt" content="${safeImageAlt}">`,
+    '  <!-- OG:END -->',
+  ].join('\n');
+}
+
+function buildNotFoundMetaTags({ host }) {
+  const safeHost = escapeHtml(host || CANONICAL_HOST);
+  const imageUrl = `https://${safeHost}/og-share.png`;
+  const title = 'Conversation Not Found';
+  const description = 'This shared conversation link is unavailable or has expired.';
+  const imageAlt = 'Shared conversation unavailable';
+
+  return [
+    '  <!-- OG:START -->',
+    `  <title>${title}</title>`,
+    `  <meta name="description" content="${description}">`,
+    '  <meta name="robots" content="noindex, nofollow">',
+    '  <meta property="og:type" content="website">',
+    `  <meta property="og:title" content="${title}">`,
+    `  <meta property="og:description" content="${description}">`,
+    `  <meta property="og:image" content="${imageUrl}">`,
+    '  <meta property="og:image:width" content="1200">',
+    '  <meta property="og:image:height" content="630">',
+    '  <meta property="og:image:type" content="image/png">',
+    `  <meta property="og:image:alt" content="${imageAlt}">`,
+    '  <meta name="twitter:card" content="summary_large_image">',
+    `  <meta name="twitter:title" content="${title}">`,
+    `  <meta name="twitter:description" content="${description}">`,
+    `  <meta name="twitter:image" content="${imageUrl}">`,
+    `  <meta name="twitter:image:alt" content="${imageAlt}">`,
+    '  <!-- OG:END -->',
+  ].join('\n');
+}
+
+function stripDuplicateHeadMeta(headContent) {
+  return headContent
+    .replace(/[ \t]*<title\b[^>]*>[\s\S]*?<\/title>[ \t]*\r?\n?/gi, '')
+    .replace(
+      /[ \t]*<meta\b[^>]*\b(?:name|property)\s*=\s*["'](?:description|robots|application-name|apple-mobile-web-app-title|og:[^"']*|twitter:[^"']*)["'][^>]*\/?>[ \t]*\r?\n?/gi,
+      ''
+    )
+    .replace(/[ \t]*<link\b[^>]*\brel\s*=\s*["']canonical["'][^>]*\/?>[ \t]*\r?\n?/gi, '');
+}
+
+function replaceShareHeadMeta(html, metaBlock) {
+  const match = html.match(HEAD_SECTION_RE);
+  if (!match) {
+    return html;
   }
+
+  const [fullHead, openHead, rawHeadBody, closeHead] = match;
+  let headBody = rawHeadBody;
+  const placeholder = '<!-- __SHARE_OG_SLOT__ -->';
+
+  if (OG_BLOCK_RE.test(headBody)) {
+    headBody = headBody.replace(OG_BLOCK_RE, placeholder);
+    headBody = stripDuplicateHeadMeta(headBody);
+    headBody = headBody.replace(placeholder, () => metaBlock);
+  } else {
+    headBody = stripDuplicateHeadMeta(headBody);
+    const viewportRe = /(<meta\b[^>]*\bname\s*=\s*["']viewport["'][^>]*\/?>)/i;
+    if (viewportRe.test(headBody)) {
+      headBody = headBody.replace(viewportRe, (_, tag) => `${tag}\n${metaBlock}`);
+    } else {
+      headBody = `${headBody.replace(/\s*$/, '')}\n${metaBlock}\n`;
+    }
+  }
+
+  if (!/<meta\b[^>]*\bname\s*=\s*["']theme-color["']/i.test(headBody)) {
+    headBody = `${headBody.replace(/\s*$/, '')}\n  <meta name="theme-color" content="#212121">\n`;
+  }
+
+  return html.replace(fullHead, () => `${openHead}${headBody}${closeHead}`);
+}
+
+function injectShareHtml(html, payload, { host = CANONICAL_HOST } = {}) {
+  let output = replaceShareHeadMeta(
+    html,
+    buildShareMetaTags({
+      ai: payload?.ai,
+      id: payload?.id || '',
+      host,
+    })
+  );
 
   if (payload) {
     const safeJson = serializePayloadForHtmlScript(payload);
@@ -178,6 +334,10 @@ function injectShareHtml(html, payload) {
   }
 
   return output;
+}
+
+function injectShareNotFoundHtml(html, { host = CANONICAL_HOST } = {}) {
+  return replaceShareHeadMeta(html, buildNotFoundMetaTags({ host }));
 }
 
 function jsonResponse(data, status = 200, { headOnly = false, extraHeaders = {} } = {}) {
@@ -430,7 +590,11 @@ function isBlockedPath(reqPath) {
   const lowerSegments = rawSegments.map((seg) => seg.toLowerCase());
   if (lowerSegments.length === 0) return false;
 
-  if (lowerSegments[0] === 'data') {
+  if (
+    lowerSegments[0] === 'data' ||
+    lowerSegments[0] === 'node_modules' ||
+    lowerSegments[0] === 'dist'
+  ) {
     return true;
   }
 
@@ -502,15 +666,21 @@ async function handleGetLink(request, env, id) {
   return jsonResponse(record, 200, { headOnly });
 }
 
-async function handleSharePage(request, env, ctx, id) {
+async function handleSharePage(request, env, ctx, id, url) {
   const headOnly = request.method === 'HEAD';
+  const host = url?.host || new URL(request.url).host || CANONICAL_HOST;
+  const shareHeaders = {
+    'X-Robots-Tag': 'noindex, nofollow',
+  };
+
   const [record, indexHtml] = await Promise.all([
     getLinkById(env, id),
     fetchIndexHtml(request, env),
   ]);
 
   if (!record) {
-    return htmlResponse(indexHtml, 404, { headOnly });
+    const notFoundHtml = injectShareNotFoundHtml(indexHtml, { host });
+    return htmlResponse(notFoundHtml, 404, { headOnly, extraHeaders: shareHeaders });
   }
 
   if (!headOnly) {
@@ -527,14 +697,15 @@ async function handleSharePage(request, env, ctx, id) {
     });
   }
 
-  const renderedHtml = injectShareHtml(indexHtml, record);
-  return htmlResponse(renderedHtml, 200, { headOnly });
+  const renderedHtml = injectShareHtml(indexHtml, record, { host });
+  return htmlResponse(renderedHtml, 200, { headOnly, extraHeaders: shareHeaders });
 }
 
-async function handleRawPrompt(request, env, id) {
+async function handleRawPrompt(request, env, id, url) {
   const headOnly = request.method === 'HEAD';
   const securityHeaders = {
     'Content-Security-Policy': "default-src 'none'",
+    'X-Robots-Tag': 'noindex, nofollow',
     'X-Content-Type-Options': 'nosniff',
   };
 
@@ -543,7 +714,7 @@ async function handleRawPrompt(request, env, id) {
     return textResponse('Link not found.\n', 404, { headOnly, extraHeaders: securityHeaders });
   }
 
-  const origin = new URL(request.url).host;
+  const origin = url?.host || new URL(request.url).host || CANONICAL_HOST;
   const finalPrompt = buildFinalPrompt(
     record.question,
     record.wrapper,
@@ -588,16 +759,16 @@ async function handleStaticRequest(request, env, reqPath) {
     return textResponse('Not found', 404, { headOnly });
   }
 
+  const assetRes = await env.ASSETS.fetch(request);
+  if (assetRes.status !== 404) {
+    return assetRes;
+  }
+
   if (reqPath.toLowerCase() === '/favicon.ico') {
     return new Response(null, {
       status: 204,
       headers: { 'Cache-Control': 'no-cache' },
     });
-  }
-
-  const assetRes = await env.ASSETS.fetch(request);
-  if (assetRes.status !== 404) {
-    return assetRes;
   }
 
   // Missing static file with an extension -> 404; extensionless path -> SPA index.html
@@ -619,6 +790,25 @@ export default {
     const startMs = Date.now();
     const method = request.method.toUpperCase();
     const url = new URL(request.url);
+
+    if (url.hostname.toLowerCase() === WWW_REDIRECT_HOST) {
+      const target = `https://${CANONICAL_HOST}${url.pathname}${url.search}`;
+      const response = new Response(null, {
+        status: 301,
+        headers: {
+          Location: target,
+          'Cache-Control': 'public, max-age=3600',
+        },
+      });
+      logEvent('info', 'canonical_redirect', {
+        method,
+        from: url.hostname,
+        status: 301,
+        durationMs: Date.now() - startMs,
+      });
+      return response;
+    }
+
     let reqPath;
 
     try {
@@ -683,7 +873,7 @@ export default {
             extraHeaders: { Allow: 'GET, HEAD' },
           });
         } else {
-          response = await handleRawPrompt(request, env, match[1]);
+          response = await handleRawPrompt(request, env, match[1], url);
         }
       }
       // GET /share/:id and GET /c/:id
@@ -694,7 +884,7 @@ export default {
             extraHeaders: { Allow: 'GET, HEAD' },
           });
         } else {
-          response = await handleSharePage(request, env, ctx, match[1]);
+          response = await handleSharePage(request, env, ctx, match[1], url);
         }
       }
       // Static assets & root /

@@ -23,6 +23,14 @@ const CLIENT_ASSETS = [
   'icons.js',
   'presets.js',
   'receipt.js',
+  'favicon.svg',
+  'favicon-32.png',
+  'apple-touch-icon.png',
+  'og-home.png',
+  'og-share.png',
+  'site.webmanifest',
+  'robots.txt',
+  'sitemap.xml',
 ];
 
 for (const file of CHECK_FILES) {

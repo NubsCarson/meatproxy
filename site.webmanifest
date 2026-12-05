@@ -1,0 +1,27 @@
+{
+  "name": "MeatProxy",
+  "short_name": "MeatProxy",
+  "description": "Stop being your friends' AI. Turn their easily-Googled questions into a ChatGPT link.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#212121",
+  "background_color": "#212121",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/favicon-32.png",
+      "sizes": "32x32",
+      "type": "image/png"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
