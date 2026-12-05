@@ -1,0 +1,14 @@
+{
+  "mode": "typescript",
+  "defaults": {
+    "lang": "ts",
+    "runtime": "plain"
+  },
+  "drivers": {
+    "index": {
+      "command": "node scripts/conformance-driver.mjs",
+      "timeoutMs": 15000,
+      "cache": false
+    }
+  }
+}
