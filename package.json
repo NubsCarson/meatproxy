@@ -1,0 +1,14 @@
+{
+  "name": "meatproxy",
+  "version": "1.0.0",
+  "description": "Ask ChatGPT instead of using your friend as a meat proxy. 1:1 ChatGPT UI parody and AI prompt deeplink generator.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs",
+    "build": "node build.mjs",
+    "db:migrate": "wrangler d1 execute meatproxy-db --remote --file=schema.sql",
+    "deploy": "npm run build && wrangler deploy"
+  }
+}

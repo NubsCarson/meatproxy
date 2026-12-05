@@ -1,0 +1,18 @@
+CREATE TABLE IF NOT EXISTS links (
+  id TEXT PRIMARY KEY,
+  question TEXT NOT NULL,
+  spice TEXT NOT NULL,
+  ai TEXT NOT NULL,
+  wrapper TEXT NOT NULL,
+  custom_wrapper TEXT NOT NULL DEFAULT '',
+  auto_redirect INTEGER NOT NULL DEFAULT 1,
+  sender TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS stats (
+  bucket TEXT NOT NULL,
+  key TEXT NOT NULL,
+  count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (bucket, key)
+);

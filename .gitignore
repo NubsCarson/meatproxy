@@ -1,0 +1,10 @@
+node_modules/
+dist/
+data/
+.wrangler/
+.env*
+wrangler.local.jsonc
+MONETIZATION.md
+*.log
+.DS_Store
+Thumbs.db

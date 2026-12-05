@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChatGPT</title>
+  <meta name="description" content="Ask ChatGPT instead of using your friend as a meat proxy.">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      document.querySelector('meta[name="color-scheme"]').content =
+        localStorage.getItem('color-scheme') ?? 'light dark';
+    } catch (_) {}
+  </script>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230d0d0d'/%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 7.5a4.2 4.2 0 0 1 3.7 2.2l2.1 3.6a4.2 4.2 0 0 1-1.5 5.7l-3.6 2.1a4.2 4.2 0 0 1-5.7-1.5l-2.1-3.6a4.2 4.2 0 0 1 1.5-5.7L14 8.2A4.2 4.2 0 0 1 16 7.5Z'/%3E%3Ccircle cx='16' cy='16' r='3.1'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="app" class="app-shell" data-sidebar-open="true" data-mode="creator">
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+    <!-- Left Sidebar (1:1 ChatGPT navigation) -->
+    <aside id="sidebar" class="sidebar" aria-label="Chat history">
+      <div class="sidebar-top">
+        <button id="btn-logo-home" type="button" class="icon-btn logo-btn" title="New link" aria-label="New link">
+          <svg class="gpt-knot" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path fill="currentColor" d="M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.07 6.07 0 0 0 4.98 4.18a5.98 5.98 0 0 0-4 2.9 6.05 6.05 0 0 0 .74 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.52 2.9A5.98 5.98 0 0 0 13.26 24a6.06 6.06 0 0 0 5.77-4.21 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.75-7.07Zm-9.02 12.61a4.48 4.48 0 0 1-2.88-1.04l.14-.08 4.78-2.76a.8.8 0 0 0 .39-.68v-6.74l2.02 1.17a.07.07 0 0 1 .04.05v5.58a4.5 4.5 0 0 1-4.49 4.5Zm-9.66-4.13a4.47 4.47 0 0 1-.54-3.01l.14.09 4.78 2.76a.77.77 0 0 0 .78 0l5.84-3.37v2.33a.08.08 0 0 1-.03.06l-4.84 2.79a4.5 4.5 0 0 1-6.13-1.65ZM2.34 7.9a4.49 4.49 0 0 1 2.37-1.97V11.6a.77.77 0 0 0 .39.68l5.81 3.35-2.02 1.17a.08.08 0 0 1-.07 0L3.99 14a4.5 4.5 0 0 1-1.65-6.1Zm16.6 3.85-5.84-3.38 2.02-1.16a.08.08 0 0 1 .07 0l4.83 2.79a4.5 4.5 0 0 1-.68 8.11v-5.68a.79.79 0 0 0-.4-.68Zm2.01-3.02-.14-.09-4.77-2.78a.78.78 0 0 0-.79 0L9.41 9.23V6.9a.07.07 0 0 1 .03-.06l4.83-2.79a4.5 4.5 0 0 1 6.68 4.66ZM8.31 12.86l-2.02-1.16a.08.08 0 0 1-.04-.06V6.07a4.5 4.5 0 0 1 7.38-3.45l-.14.08-4.78 2.76a.8.8 0 0 0-.4.68v6.72Zm1.1-2.37 2.6-1.5 2.6 1.5v3l-2.6 1.5-2.6-1.5v-3Z"/>
+          </svg>
+        </button>
+        <button id="btn-sidebar-close" type="button" class="icon-btn" title="Close sidebar" aria-label="Close sidebar">
+          <svg class="lucide-icon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>
+          </svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-actions" aria-label="Quick actions">
+        <button id="btn-new-roast" type="button" class="sidebar-action-item">
+          <svg class="lucide-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/>
+          </svg>
+          <span>New link</span>
+        </button>
+      </nav>
+
+      <div id="sidebar-history" class="sidebar-history scroller"></div>
+
+      <div class="sidebar-footer">
+        <button id="btn-open-settings" type="button" class="profile-btn">
+          <span id="profile-avatar" class="profile-avatar" aria-hidden="true">MP</span>
+          <span class="profile-meta">
+            <span id="profile-name" class="profile-name">MeatProxy</span>
+            <span class="profile-plan">Settings</span>
+          </span>
+          <svg class="lucide-icon profile-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>
+          </svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main ChatGPT Workspace -->
+    <div class="main-column">
+      <header class="top-bar">
+        <div class="top-bar-left">
+          <button id="btn-sidebar-open" type="button" class="icon-btn sidebar-open-btn" title="Open sidebar" aria-label="Open sidebar">
+            <svg class="lucide-icon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>
+            </svg>
+          </button>
+          <button id="btn-new-roast-top" type="button" class="icon-btn sidebar-open-btn" title="New link" aria-label="New link">
+            <svg class="lucide-icon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/>
+            </svg>
+          </button>
+
+          <!-- Single AI Target Selector -->
+          <button id="model-picker-btn" type="button" class="model-picker-btn" popovertarget="model-popover" aria-label="Choose AI">
+            <span id="header-brand-name" class="model-name">ChatGPT</span>
+            <span id="header-model-version" class="model-version">5.2</span>
+            <svg class="lucide-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="top-bar-right">
+          <button id="btn-header-share" type="button" class="header-pill-btn subtle" hidden>
+            <svg class="lucide-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/>
+            </svg>
+            <span>Share</span>
+          </button>
+
+          <button id="btn-header-make-own" type="button" class="header-pill-btn primary" hidden>
+            Make your own
+          </button>
+
+          <button id="btn-header-settings" type="button" class="icon-btn header-avatar-btn" title="Settings" aria-label="Settings">
+            <span id="header-avatar-initials" class="mini-avatar">MP</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Floating Narrator Pill (Victim Playback Mode only, WCAG 2.2.2 Pause/Skip) -->
+      <div id="playback-banner" class="playback-banner" hidden>
+        <span class="playback-dot" aria-hidden="true"></span>
+        <span id="playback-caption" class="playback-caption">Step 1: Open ChatGPT. It is free.</span>
+        <div class="playback-controls">
+          <button id="btn-playback-pause" type="button" class="banner-btn">Pause</button>
+          <button id="btn-playback-skip" type="button" class="banner-btn">Skip</button>
+        </div>
+      </div>
+
+      <!-- Main Scrollable Viewport -->
+      <main id="chat-viewport" class="chat-viewport scroller">
+        <section id="empty-state" class="empty-state" aria-label="Create a link">
+          <h1 id="hero-heading" class="hero-heading">What did they ask you?</h1>
+        </section>
+
+        <section id="thread-view" class="thread-view" aria-label="Conversation" hidden></section>
+      </main>
+
+      <!-- 1:1 ChatGPT Pill Composer -->
+      <div id="composer-shell" class="composer-shell" data-centered="true">
+        <form id="prompt-form" class="composer-card" novalidate>
+          <div class="growable-textarea" data-replicated-value="">
+            <label for="prompt-input" class="visually-hidden">Question to send to ChatGPT</label>
+            <textarea
+              id="prompt-input"
+              class="prompt-input"
+              rows="1"
+              placeholder="Paste the question they could've asked ChatGPT..."
+              autocomplete="off"
+              spellcheck="true"
+            ></textarea>
+          </div>
+
+          <div class="composer-toolbar">
+            <div class="composer-tools-left">
+              <!-- Single Tone Selector -->
+              <button
+                id="btn-spice-menu"
+                type="button"
+                class="composer-chip active-chip"
+                popovertarget="spice-popover"
+                title="Tone"
+              >
+                <span id="spice-chip-icon" class="chip-icon-slot" aria-hidden="true"></span>
+                <span id="spice-chip-label">Sarcastic</span>
+              </button>
+            </div>
+
+            <div class="composer-tools-right">
+              <span id="composer-length-badge" class="length-badge" hidden></span>
+
+              <button
+                id="btn-submit"
+                type="submit"
+                class="send-btn"
+                title="Create link"
+                aria-label="Create link"
+              >
+                <svg class="lucide-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <div id="suggestion-pills" class="suggestion-pills" aria-label="Examples"></div>
+
+        <p id="composer-disclaimer" class="composer-disclaimer">
+          ChatGPT can make mistakes. Asking your friend instead of typing 5 words is a bigger one.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Popover 1: AI Selector -->
+  <div id="model-popover" popover="auto" class="popover-panel anchored-model">
+    <div class="popover-section-label">Send them to</div>
+    <div id="model-popover-list" class="popover-list"></div>
+  </div>
+
+  <!-- Popover 2: Tone -->
+  <div id="spice-popover" popover="auto" class="popover-panel anchored-spice">
+    <div class="popover-section-label">Tone</div>
+    <div id="spice-popover-list" class="popover-list"></div>
+  </div>
+
+  <!-- Settings Modal -->
+  <dialog id="settings-dialog" class="modal-dialog" closedby="any" aria-labelledby="settings-title">
+    <div class="modal-header">
+      <h1 id="settings-title" class="modal-title">Settings</h1>
+      <form method="dialog">
+        <button type="submit" value="close" class="icon-btn" aria-label="Close settings">
+          <svg class="lucide-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </form>
+    </div>
+    <div class="modal-body">
+      <div class="setting-row">
+        <div class="setting-info">
+          <span class="setting-label">Theme</span>
+          <span id="theme-system-hint" class="setting-desc">Follows your OS preference</span>
+        </div>
+        <div class="segmented-control" role="group" aria-label="Color theme">
+          <button type="button" class="seg-btn" data-theme-value="system">System</button>
+          <button type="button" class="seg-btn" data-theme-value="dark">Dark</button>
+          <button type="button" class="seg-btn" data-theme-value="light">Light</button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <label for="setting-sender-name" class="setting-label">Your name</label>
+          <span class="setting-desc">Optional name mentioned in the prompt</span>
+        </div>
+        <input id="setting-sender-name" type="text" class="modal-input" maxlength="28" placeholder="Optional">
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <label for="setting-meat-proxy" class="setting-label">Meat Proxy context</label>
+          <span class="setting-desc">Tell the AI you sent them here instead of acting as a meat proxy</span>
+        </div>
+        <label class="toggle-wrap">
+          <input id="setting-meat-proxy" type="checkbox" checked>
+          <span class="toggle-label-text">On</span>
+        </label>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <label for="setting-auto-redirect" class="setting-label">Auto-open AI</label>
+          <span class="setting-desc">Open after a 5-second cancelable countdown</span>
+        </div>
+        <label class="toggle-wrap">
+          <input id="setting-auto-redirect" type="checkbox" checked>
+          <span class="toggle-label-text">On</span>
+        </label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <form method="dialog">
+        <button type="submit" value="done" class="primary-btn" autofocus>Done</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Meme PNG Export Modal -->
+  <dialog id="meme-dialog" class="modal-dialog modal-wide" closedby="any" aria-labelledby="meme-title">
+    <div class="modal-header">
+      <h1 id="meme-title" class="modal-title">Save meme screenshot</h1>
+      <form method="dialog">
+        <button type="submit" value="close" class="icon-btn" aria-label="Close">
+          <svg class="lucide-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </form>
+    </div>
+    <div class="modal-body">
+      <div class="meme-canvas-wrap">
+        <canvas id="meme-canvas" class="meme-canvas" width="1200" height="760"></canvas>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button id="btn-meme-copy" type="button" class="secondary-btn">Copy image</button>
+      <button id="btn-meme-download" type="button" class="primary-btn" autofocus>Download PNG</button>
+    </div>
+  </dialog>
+
+  <!-- Fake Animated Cursor -->
+  <div id="fake-cursor" class="fake-cursor" aria-hidden="true" hidden>
+    <svg class="cursor-svg" viewBox="0 0 28 28" width="28" height="28">
+      <path d="M5 3.5L5 22.5L10.3 17.5L14.2 24.5L17.4 22.8L13.5 15.8L20.5 15.8L5 3.5Z" fill="#ffffff" stroke="#0d0d0d" stroke-width="1.8" stroke-linejoin="round"/>
+    </svg>
+    <span id="cursor-ripple" class="cursor-ripple"></span>
+  </div>
+
+  <!-- Notifications Region -->
+  <div id="toast-region" class="toast-region" role="region" aria-label="Notifications"></div>
+  <p class="visually-hidden">Screen reader announcements</p>
+  <div id="sr-announcements" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
