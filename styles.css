@@ -1132,6 +1132,7 @@ a.url-value:hover {
   color: var(--text-secondary);
   font-size: 12.5px;
   font-weight: 450;
+  text-decoration: none;
   transition: background-color 120ms ease, color 120ms ease;
 }
 
@@ -1567,6 +1568,68 @@ dialog::backdrop {
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
+}
+
+.setting-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.network-settings-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background-color: var(--bg-code);
+  border: 1px solid var(--border-subtle);
+  transition: opacity 150ms ease;
+}
+
+.network-settings-sub[data-disabled="true"] {
+  opacity: 0.45;
+}
+
+.network-domain-picker {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.network-domain-picker .seg-btn {
+  padding: 5px 6px;
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.network-settings-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.network-test-link {
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+
+.network-test-link:hover {
+  color: var(--text-primary);
+}
+
+@media (max-width: 520px) {
+  .network-domain-picker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .setting-info {

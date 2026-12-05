@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS links (
   custom_wrapper TEXT NOT NULL DEFAULT '',
   auto_redirect INTEGER NOT NULL DEFAULT 1,
   sender TEXT NOT NULL DEFAULT '',
+  network TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL
 );
 

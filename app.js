@@ -1,16 +1,21 @@
 import { lucideIcon } from './icons.js';
 import {
   AI_TARGETS,
+  DEFAULT_NETWORK_DOMAIN,
   DEFAULT_SPICE_ID,
   DEFAULT_WRAPPER_ID,
+  NETWORK_APPS,
   PROMPT_WRAPPERS,
   QUICK_PILLS,
   SIDEBAR_CHAT_GROUPS,
   SPICE_MODES,
   analyzeDeeplinkLength,
   buildFinalPrompt,
+  buildNetworkJoinDeeplink,
+  buildNetworkJoinPrompt,
   buildRawFetchDeeplink,
   formatTemplate,
+  normalizeNetworkDomain,
   normalizeSpice,
 } from './presets.js';
 import { copyMemeCanvas, downloadMemeCanvas, renderMemeCard } from './receipt.js';
@@ -67,6 +72,8 @@ const STORAGE_KEYS = {
   theme: 'color-scheme',
   sender: 'jag_sender_name',
   meatProxy: 'mp_meat_proxy_context',
+  networkInvite: 'mp_network_invite',
+  networkDomain: 'mp_network_domain',
   autoRedirect: 'jag_auto_redirect',
   history: 'jag_saved_roasts',
 };
@@ -119,6 +126,10 @@ function saveToHistory(entry) {
 }
 
 const initialMeatProxy = safeGet(STORAGE_KEYS.meatProxy, 'true') !== 'false';
+const initialNetworkInvite = safeGet(STORAGE_KEYS.networkInvite, 'true') !== 'false';
+const initialNetworkDomain =
+  normalizeNetworkDomain(safeGet(STORAGE_KEYS.networkDomain, DEFAULT_NETWORK_DOMAIN)) ||
+  DEFAULT_NETWORK_DOMAIN;
 
 const state = {
   mode: 'creator',
@@ -128,6 +139,9 @@ const state = {
   meatProxyContext: initialMeatProxy,
   wrapper: initialMeatProxy ? DEFAULT_WRAPPER_ID : 'none',
   customWrapper: '',
+  networkInvite: initialNetworkInvite,
+  networkDomain: initialNetworkDomain,
+  network: initialNetworkInvite ? initialNetworkDomain : '',
   autoRedirect: safeGet(STORAGE_KEYS.autoRedirect, 'true') !== 'false',
   sender: loadSavedSender(),
   punchlineIndex: 0,
@@ -199,6 +213,10 @@ const els = {
   themeSystemHint: document.getElementById('theme-system-hint'),
   settingSenderName: document.getElementById('setting-sender-name'),
   settingMeatProxy: document.getElementById('setting-meat-proxy'),
+  settingNetworkInvite: document.getElementById('setting-network-invite'),
+  settingNetworkOptions: document.getElementById('setting-network-options'),
+  settingNetworkNote: document.getElementById('setting-network-note'),
+  settingNetworkTest: document.getElementById('setting-network-test'),
   settingAutoRedirect: document.getElementById('setting-auto-redirect'),
 
   memeDialog: document.getElementById('meme-dialog'),
@@ -490,6 +508,7 @@ async function compressPayloadToToken(payload) {
     if (payload.ai && payload.ai !== 'chatgpt') compact.ai = payload.ai;
     if (payload.wrapper && payload.wrapper !== DEFAULT_WRAPPER_ID) compact.w = payload.wrapper;
     if (payload.wrapper === 'custom' && payload.customWrapper) compact.cw = payload.customWrapper;
+    if (payload.network) compact.n = payload.network;
     if (!payload.autoRedirect) compact.ar = 0;
     if (payload.sender && payload.sender !== 'Your Friend' && payload.sender !== 'your friend') {
       compact.f = payload.sender;
@@ -518,6 +537,7 @@ async function decompressTokenToPayload(token) {
       ai: data.ai,
       wrapper: data.w ?? DEFAULT_WRAPPER_ID,
       customWrapper: data.cw || '',
+      network: data.n || '',
       autoRedirect: data.ar !== 0,
       sender: data.f,
     });
@@ -535,6 +555,7 @@ function buildLegacyQueryUrl(config = state) {
   if (config.wrapper === 'custom' && config.customWrapper.trim()) {
     url.searchParams.set('cw', config.customWrapper.trim());
   }
+  if (config.network) url.searchParams.set('net', config.network);
   if (!config.autoRedirect) url.searchParams.set('ar', '0');
   if (config.sender && config.sender !== 'Your Friend' && config.sender !== 'your friend') {
     url.searchParams.set('from', config.sender.trim());
@@ -549,6 +570,7 @@ async function mintStealthLink(config = state) {
     ai: config.ai,
     wrapper: config.wrapper,
     customWrapper: config.customWrapper,
+    network: normalizeNetworkDomain(config.network),
     autoRedirect: config.autoRedirect,
     sender: getProseSender() === 'your friend' ? '' : config.sender.trim(),
   };
@@ -599,6 +621,7 @@ function normalizeIncomingPayload(raw) {
     ai: AI_TARGETS[raw.ai] ? raw.ai : 'chatgpt',
     wrapper: validWrapper,
     customWrapper: typeof raw.customWrapper === 'string' ? raw.customWrapper : '',
+    network: normalizeNetworkDomain(raw.network),
     autoRedirect: raw.autoRedirect !== false && raw.autoRedirect !== '0' && raw.autoRedirect !== 0,
     sender: raw.sender && String(raw.sender).trim() ? String(raw.sender).trim() : '',
   };
@@ -645,6 +668,7 @@ async function resolveIncomingPayload() {
       ai: params.get('ai'),
       wrapper: params.get('w') || DEFAULT_WRAPPER_ID,
       customWrapper: params.get('cw') || '',
+      network: params.get('net') || '',
       autoRedirect: params.get('ar') !== '0',
       sender: params.get('from'),
     });
@@ -684,6 +708,28 @@ function syncToggleLabel(checkboxEl) {
   if (label) label.textContent = checkboxEl.checked ? 'On' : 'Off';
 }
 
+function syncNetworkSettingsUI() {
+  if (els.settingNetworkInvite) {
+    els.settingNetworkInvite.checked = state.networkInvite;
+    syncToggleLabel(els.settingNetworkInvite);
+  }
+  if (els.settingNetworkOptions) {
+    els.settingNetworkOptions.dataset.disabled = String(!state.networkInvite);
+  }
+  for (const btn of document.querySelectorAll('[data-network-domain]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.networkDomain === state.networkDomain));
+  }
+  const appInfo = NETWORK_APPS[state.networkDomain] || NETWORK_APPS[DEFAULT_NETWORK_DOMAIN];
+  if (els.settingNetworkNote && appInfo) {
+    els.settingNetworkNote.textContent = appInfo.note;
+  }
+  if (els.settingNetworkTest) {
+    const testUrl = buildNetworkJoinDeeplink(state.ai, state.networkDomain);
+    els.settingNetworkTest.href = testUrl;
+    els.settingNetworkTest.title = buildNetworkJoinPrompt(state.networkDomain);
+  }
+}
+
 function syncProfileUI() {
   const savedSender = loadSavedSender();
   const display = savedSender || 'MeatProxy';
@@ -695,6 +741,7 @@ function syncProfileUI() {
   els.settingAutoRedirect.checked = state.autoRedirect;
   syncToggleLabel(els.settingMeatProxy);
   syncToggleLabel(els.settingAutoRedirect);
+  syncNetworkSettingsUI();
 }
 
 function updateLengthBadge() {
@@ -706,6 +753,7 @@ function updateLengthBadge() {
   const finalPrompt = buildFinalPrompt(raw, state.wrapper, state.customWrapper, {
     sender: getProseSender(),
     origin: getPromptOrigin(),
+    network: state.network,
   });
   const info = analyzeDeeplinkLength(state.ai, finalPrompt);
   if (info.isTooLong) {
@@ -755,6 +803,7 @@ function syncComposerControls() {
   syncTextareaSizing();
   updateSubmitButtonState();
   updateLengthBadge();
+  syncNetworkSettingsUI();
   renderPopovers();
 }
 
@@ -922,6 +971,7 @@ function renderSavedLinksGroup(saved) {
       state.ai = AI_TARGETS[item.ai] ? item.ai : 'chatgpt';
       state.wrapper = item.wrapper || (state.meatProxyContext ? DEFAULT_WRAPPER_ID : 'none');
       state.customWrapper = item.customWrapper || '';
+      state.network = item.network !== undefined ? normalizeNetworkDomain(item.network) : '';
       state.autoRedirect = item.autoRedirect !== false;
       state.sender = loadSavedSender();
       state.shareId = item.shareId || null;
@@ -967,6 +1017,7 @@ function enterCreatorEmpty() {
   state.sender = loadSavedSender();
   state.wrapper = state.meatProxyContext ? DEFAULT_WRAPPER_ID : 'none';
   state.customWrapper = '';
+  state.network = state.networkInvite ? state.networkDomain : '';
   state.shareId = null;
   state.shareUrl = '';
   state.rawUrl = '';
@@ -1035,6 +1086,7 @@ async function mintAndRenderCreator(shouldScroll = true, autoCopy = false) {
     ai: state.ai,
     wrapper: state.wrapper,
     customWrapper: state.customWrapper,
+    network: state.network,
     autoRedirect: state.autoRedirect,
     shareId: state.shareId,
     shareUrl: state.shareUrl,
@@ -1074,6 +1126,7 @@ function renderCreatorResult(shouldScroll = true) {
   const finalPrompt = buildFinalPrompt(state.question, state.wrapper, state.customWrapper, {
     sender: getProseSender(),
     origin: getPromptOrigin(),
+    network: state.network,
   });
   const linkInfo = analyzeDeeplinkLength(state.ai, finalPrompt);
   const { aiTarget, creatorLine } = getCurrentCopy();
@@ -1599,6 +1652,7 @@ function renderVictimFinishedThread(startCountdown = false) {
   const finalPrompt = buildFinalPrompt(state.question, state.wrapper, state.customWrapper, {
     sender: getProseSender(),
     origin: getPromptOrigin(),
+    network: state.network,
   });
   const linkInfo = analyzeDeeplinkLength(state.ai, finalPrompt);
   const { aiTarget, spiceObj, thought, victimLine } = getCurrentCopy();
@@ -1639,6 +1693,14 @@ function renderVictimFinishedThread(startCountdown = false) {
        </button>`
     : '';
 
+  const networkJoinUrl = state.network ? buildNetworkJoinDeeplink(state.ai, state.network) : '';
+  const networkJoinPrompt = state.network ? buildNetworkJoinPrompt(state.network) : '';
+  const networkJoinBtnHtml = networkJoinUrl
+    ? `<a class="victim-foot-btn" href="${escapeHtml(networkJoinUrl)}"${linkTargetAttrs} data-action="join-network" title="${escapeHtml(networkJoinPrompt)}">
+         ${lucideIcon('arrow-up-right', 13)}<span>Join The Network</span>
+       </a>`
+    : '';
+
   box.innerHTML = `
     ${
       shouldRunCountdown
@@ -1677,6 +1739,7 @@ function renderVictimFinishedThread(startCountdown = false) {
         <button type="button" class="victim-foot-btn" data-action="replay">
           ${iconSvg('rotate-ccw', 13)}<span>Replay</span>
         </button>
+        ${networkJoinBtnHtml}
       </div>
       <span class="victim-foot-origin">${escapeHtml(getPromptOrigin())}</span>
     </div>
@@ -1752,6 +1815,13 @@ function renderVictimFinishedThread(startCountdown = false) {
   box.querySelector('[data-action="replay"]').addEventListener('click', () => {
     startVictimPlayback();
   });
+
+  const joinNetworkLink = box.querySelector('[data-action="join-network"]');
+  if (joinNetworkLink) {
+    joinNetworkLink.addEventListener('click', () => {
+      cancelRedirectCountdown();
+    });
+  }
 
   assistantRow.append(details, prose, box);
   els.threadView.append(userRow, assistantRow);
@@ -1964,6 +2034,40 @@ function wireEvents() {
     }
   });
 
+  els.settingNetworkInvite.addEventListener('change', () => {
+    state.networkInvite = els.settingNetworkInvite.checked;
+    safeSet(STORAGE_KEYS.networkInvite, String(state.networkInvite));
+    syncNetworkSettingsUI();
+    if (state.mode === 'creator') {
+      state.network = state.networkInvite ? state.networkDomain : '';
+      updateLengthBadge();
+      if (!els.threadView.hidden && state.question) {
+        mintAndRenderCreator(false, false);
+      }
+    }
+  });
+
+  for (const btn of document.querySelectorAll('[data-network-domain]')) {
+    btn.addEventListener('click', () => {
+      const domain = normalizeNetworkDomain(btn.dataset.networkDomain);
+      if (!domain) return;
+      state.networkDomain = domain;
+      safeSet(STORAGE_KEYS.networkDomain, domain);
+      if (!state.networkInvite) {
+        state.networkInvite = true;
+        safeSet(STORAGE_KEYS.networkInvite, 'true');
+      }
+      syncNetworkSettingsUI();
+      if (state.mode === 'creator') {
+        state.network = state.networkDomain;
+        updateLengthBadge();
+        if (!els.threadView.hidden && state.question) {
+          mintAndRenderCreator(false, false);
+        }
+      }
+    });
+  }
+
   els.settingAutoRedirect.addEventListener('change', () => {
     state.autoRedirect = els.settingAutoRedirect.checked;
     safeSet(STORAGE_KEYS.autoRedirect, String(state.autoRedirect));
@@ -2012,6 +2116,7 @@ function wireEvents() {
     state.sender = loadSavedSender();
     state.wrapper = state.meatProxyContext ? DEFAULT_WRAPPER_ID : 'none';
     state.customWrapper = '';
+    state.network = state.networkInvite ? state.networkDomain : '';
     state.punchlineIndex = Math.floor(Math.random() * Math.max(1, spiceObj.creatorPunchlines.length));
     state.thoughtIndex = Math.floor(Math.random() * Math.max(1, spiceObj.thoughts.length));
     enterCreatorThread(false, true);
@@ -2053,6 +2158,7 @@ async function init() {
     state.ai = incoming.ai;
     state.wrapper = incoming.wrapper;
     state.customWrapper = incoming.customWrapper;
+    state.network = incoming.network;
     state.autoRedirect = incoming.autoRedirect;
     state.sender = incoming.sender;
     setSidebarOpen(false);

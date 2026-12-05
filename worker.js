@@ -4,6 +4,7 @@ import {
   PROMPT_WRAPPERS,
   SPICE_MODES,
   buildFinalPrompt,
+  normalizeNetworkDomain,
   normalizeSpice,
 } from './presets.js';
 
@@ -172,6 +173,8 @@ function sanitizeLinkPayload(body) {
     ? body.sender.trim().slice(0, MAX_SENDER_LENGTH)
     : '';
 
+  const network = normalizeNetworkDomain(body.network);
+
   return {
     data: {
       question,
@@ -181,6 +184,7 @@ function sanitizeLinkPayload(body) {
       customWrapper,
       autoRedirect,
       sender,
+      network,
     },
   };
 }
@@ -451,32 +455,62 @@ function rowToLinkRecord(row) {
     customWrapper: row.custom_wrapper || '',
     autoRedirect: row.auto_redirect !== 0,
     sender: row.sender || '',
+    network: normalizeNetworkDomain(row.network),
     createdAt,
     sharePath: `/share/${row.id}`,
     rawPath: `/raw/${row.id}`,
   };
 }
 
+function isMissingNetworkColumnError(err) {
+  return /no such column|has no column named/i.test(String(err?.message || err || ''));
+}
+
+async function ensureNetworkColumn(env) {
+  try {
+    await env.DB.prepare("ALTER TABLE links ADD COLUMN network TEXT NOT NULL DEFAULT ''").run();
+  } catch (err) {
+    if (!/duplicate column/i.test(String(err?.message || err || ''))) {
+      throw err;
+    }
+  }
+}
+
 async function getLinkById(env, id) {
   if (!ID_PATTERN.test(id)) return null;
-  const row = await env.DB.prepare(
-    `SELECT id, question, spice, ai, wrapper, custom_wrapper, auto_redirect, sender, created_at
-     FROM links
-     WHERE id = ?`
-  )
-    .bind(id)
-    .first();
+  let row;
+  try {
+    row = await env.DB.prepare(
+      `SELECT id, question, spice, ai, wrapper, custom_wrapper, auto_redirect, sender, network, created_at
+       FROM links
+       WHERE id = ?`
+    )
+      .bind(id)
+      .first();
+  } catch (err) {
+    if (!isMissingNetworkColumnError(err)) throw err;
+    row = await env.DB.prepare(
+      `SELECT id, question, spice, ai, wrapper, custom_wrapper, auto_redirect, sender, created_at
+       FROM links
+       WHERE id = ?`
+    )
+      .bind(id)
+      .first();
+  }
 
   return row ? rowToLinkRecord(row) : null;
 }
 
 async function insertLinkRecord(env, data) {
   const createdAt = Date.now();
-  const stmt = env.DB.prepare(
-    `INSERT INTO links (
-       id, question, spice, ai, wrapper, custom_wrapper, auto_redirect, sender, created_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  );
+  const buildStmt = () =>
+    env.DB.prepare(
+      `INSERT INTO links (
+         id, question, spice, ai, wrapper, custom_wrapper, auto_redirect, sender, network, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    );
+  let stmt = buildStmt();
+  let migratedColumn = false;
 
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const id = generateBase62Id(attempt < 6 ? SHORT_ID_LENGTH : SHORT_ID_LENGTH + 2);
@@ -491,12 +525,20 @@ async function insertLinkRecord(env, data) {
           data.customWrapper,
           data.autoRedirect ? 1 : 0,
           data.sender,
+          data.network || '',
           createdAt
         )
         .run();
       return { id, createdAt };
     } catch (err) {
       const msg = String(err?.message || '');
+      if (!migratedColumn && isMissingNetworkColumnError(err)) {
+        migratedColumn = true;
+        await ensureNetworkColumn(env);
+        stmt = buildStmt();
+        attempt -= 1;
+        continue;
+      }
       if (/UNIQUE|PRIMARY KEY|CONSTRAINT/i.test(msg) && attempt < 7) {
         continue;
       }
@@ -600,7 +642,9 @@ function isBlockedPath(reqPath) {
   if (
     lowerSegments[0] === 'data' ||
     lowerSegments[0] === 'node_modules' ||
-    lowerSegments[0] === 'dist'
+    lowerSegments[0] === 'dist' ||
+    lowerSegments[0] === 'migrations' ||
+    lowerSegments[0] === 'tests'
   ) {
     return true;
   }
@@ -729,7 +773,7 @@ async function handleRawPrompt(request, env, id, url) {
     record.question,
     record.wrapper,
     record.customWrapper,
-    { sender: record.sender, origin }
+    { sender: record.sender, origin, network: record.network }
   );
 
   return textResponse(finalPrompt, 200, { headOnly, extraHeaders: securityHeaders });

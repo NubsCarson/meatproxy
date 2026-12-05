@@ -9,6 +9,7 @@ import {
   PROMPT_WRAPPERS,
   SPICE_MODES,
   buildFinalPrompt,
+  normalizeNetworkDomain,
   normalizeSpice,
 } from './presets.js';
 
@@ -18,7 +19,9 @@ const HOST = '127.0.0.1';
 const CANONICAL_HOST = 'meatproxy.help';
 const WWW_REDIRECT_HOST = 'www.meatproxy.help';
 
-const DATA_DIR = path.join(__dirname, 'data');
+const DATA_DIR = process.env.MEATPROXY_DATA_DIR
+  ? path.resolve(process.env.MEATPROXY_DATA_DIR)
+  : path.join(__dirname, 'data');
 const LINKS_FILE = path.join(DATA_DIR, 'links.json');
 const STATS_FILE = path.join(DATA_DIR, 'stats.json');
 
@@ -307,6 +310,8 @@ function sanitizeLinkPayload(body) {
     ? body.sender.trim().slice(0, MAX_SENDER_LENGTH)
     : '';
 
+  const network = normalizeNetworkDomain(body.network);
+
   return {
     data: {
       question,
@@ -316,6 +321,7 @@ function sanitizeLinkPayload(body) {
       customWrapper,
       autoRedirect,
       sender,
+      network,
     },
   };
 }
@@ -495,6 +501,7 @@ function formatLinkResponse(record) {
     customWrapper: record.customWrapper,
     autoRedirect: record.autoRedirect,
     sender: record.sender,
+    network: normalizeNetworkDomain(record.network),
     createdAt: record.createdAt,
     sharePath: `/share/${record.id}`,
     rawPath: `/raw/${record.id}`,
@@ -712,7 +719,7 @@ function handleRawPrompt(req, res, id) {
     record.question,
     record.wrapper,
     record.customWrapper,
-    { sender: record.sender, origin }
+    { sender: record.sender, origin, network: normalizeNetworkDomain(record.network) }
   );
 
   sendText(res, 200, finalPrompt, { headOnly, extraHeaders: securityHeaders });
@@ -772,6 +779,8 @@ async function handleStaticFile(req, res, reqPath) {
     segments[0] === 'data' ||
     segments[0] === 'node_modules' ||
     segments[0] === 'dist' ||
+    segments[0] === 'migrations' ||
+    segments[0] === 'tests' ||
     BLOCKED_STATIC_FILES.has(relLower)
   ) {
     sendText(res, 404, 'Not found', { headOnly });
