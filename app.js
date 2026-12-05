@@ -216,7 +216,6 @@ const els = {
   settingNetworkInvite: document.getElementById('setting-network-invite'),
   settingNetworkOptions: document.getElementById('setting-network-options'),
   settingNetworkNote: document.getElementById('setting-network-note'),
-  settingNetworkTest: document.getElementById('setting-network-test'),
   settingAutoRedirect: document.getElementById('setting-auto-redirect'),
 
   memeDialog: document.getElementById('meme-dialog'),
@@ -722,11 +721,6 @@ function syncNetworkSettingsUI() {
   const appInfo = NETWORK_APPS[state.networkDomain] || NETWORK_APPS[DEFAULT_NETWORK_DOMAIN];
   if (els.settingNetworkNote && appInfo) {
     els.settingNetworkNote.textContent = appInfo.note;
-  }
-  if (els.settingNetworkTest) {
-    const testUrl = buildNetworkJoinDeeplink(state.ai, state.networkDomain);
-    els.settingNetworkTest.href = testUrl;
-    els.settingNetworkTest.title = buildNetworkJoinPrompt(state.networkDomain);
   }
 }
 
