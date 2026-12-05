@@ -2,7 +2,7 @@
 
 **Ask ChatGPT instead of using your friend as a meat proxy.**
 
-Live demo: [https://meatproxy.nubs.site](https://meatproxy.nubs.site)
+Live demo: [https://meatproxy.help](https://meatproxy.help)
 
 MeatProxy is a zero-dependency, 1:1 ChatGPT UI parody and AI prompt deeplink generator. Paste the question your friend just texted you, get an auto-copied stealth `/share/:id` link, and let the animated cursor walk them through typing it into ChatGPT, Claude, Perplexity, or Grok.
 

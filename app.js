@@ -390,7 +390,7 @@ function getProseSender() {
 }
 
 function getPromptOrigin() {
-  return window.location.host || 'meatproxy.nubs.site';
+  return window.location.host || 'meatproxy.help';
 }
 
 function bytesToBase64Url(bytes) {

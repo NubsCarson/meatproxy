@@ -106,7 +106,7 @@ export function renderMemeCard(canvas, opts) {
   const pillText =
     String(origin || '').trim() ||
     (typeof window !== 'undefined' && window.location.host) ||
-    'meatproxy.nubs.site';
+    'meatproxy.help';
   ctx.font = `500 16px ${fontBase}`;
   const pillW = ctx.measureText(pillText).width + 32;
   drawRoundRect(ctx, W - 44 - pillW, 28, pillW, 36, 18);

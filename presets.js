@@ -225,7 +225,7 @@ export function buildFinalPrompt(
   question,
   wrapperId = DEFAULT_WRAPPER_ID,
   customWrapper = '',
-  { sender = 'my friend', origin = 'meatproxy.nubs.site' } = {}
+  { sender = 'my friend', origin = 'meatproxy.help' } = {}
 ) {
   const cleanQ = String(question || '').trim();
   if (!cleanQ) return '';
@@ -243,7 +243,7 @@ export function buildFinalPrompt(
       : PROMPT_WRAPPERS[wrapperId] || PROMPT_WRAPPERS[DEFAULT_WRAPPER_ID];
 
   const cleanSender = normalizeSenderForPrompt(sender);
-  const cleanOrigin = String(origin || '').trim() || 'meatproxy.nubs.site';
+  const cleanOrigin = String(origin || '').trim() || 'meatproxy.help';
   return wrapper.build({ question: cleanQ, sender: cleanSender, origin: cleanOrigin });
 }
 
