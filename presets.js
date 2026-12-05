@@ -208,6 +208,44 @@ export const QUICK_PILLS = [
   { icon: 'clock', label: 'what time is 3pm', question: 'what time is 3pm EST in EST' },
 ];
 
+// Fake ChatGPT-style chat history shown in the sidebar (below the user's own links).
+// `title` mimics ChatGPT's auto-generated chat titles; `question` is loaded into the composer.
+export const SIDEBAR_CHAT_GROUPS = [
+  {
+    label: 'Today',
+    chats: [
+      { title: 'Boiling Water Instructions', question: 'how to boil water step by step without burning the pot' },
+      { title: 'Exiting Vim Help', question: 'how do i exit vim please hurry im stuck' },
+      { title: 'Time Zone Clarification', question: 'what time is 3pm EST in EST' },
+    ],
+  },
+  {
+    label: 'Yesterday',
+    chats: [
+      { title: 'Remote WiFi Repair Request', question: 'can you fix my wifi from your house' },
+      { title: 'Ounces In A Cup', question: 'bro how many ounces in a cup' },
+      { title: 'Is Google Down', question: 'is google down or is it just me, can you google it for me' },
+    ],
+  },
+  {
+    label: 'Previous 7 Days',
+    chats: [
+      { title: 'Turning Computer Off And On', question: 'have you tried turning it off and on again? how do i do that' },
+      { title: 'Spelling Of Definitely', question: 'how do you spell definitely' },
+      { title: 'Tip Calculation For $20', question: 'whats 20 percent tip on 20 dollars' },
+      { title: 'Screenshot Shortcut Question', question: 'how do i take a screenshot on my own computer' },
+    ],
+  },
+  {
+    label: 'Previous 30 Days',
+    chats: [
+      { title: 'Cooking Rice Basics', question: 'how long do i cook rice. also what is rice' },
+      { title: 'Days In February', question: 'how many days are in february this year' },
+      { title: 'Opening A PDF File', question: 'how do i open a pdf, it says pdf' },
+    ],
+  },
+];
+
 function normalizeSenderForPrompt(sender) {
   const s = typeof sender === 'string' ? sender.trim() : '';
   if (!s || s === 'Your Friend' || s === 'Your Tired Friend' || s === 'your friend') {

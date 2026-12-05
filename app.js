@@ -5,6 +5,7 @@ import {
   DEFAULT_WRAPPER_ID,
   PROMPT_WRAPPERS,
   QUICK_PILLS,
+  SIDEBAR_CHAT_GROUPS,
   SPICE_MODES,
   analyzeDeeplinkLength,
   buildFinalPrompt,
@@ -185,6 +186,7 @@ const els = {
   spiceChipLabel: document.getElementById('spice-chip-label'),
   composerLengthBadge: document.getElementById('composer-length-badge'),
   composerDisclaimer: document.getElementById('composer-disclaimer'),
+  creatorCredit: document.getElementById('creator-credit'),
   btnSubmit: document.getElementById('btn-submit'),
   suggestionPills: document.getElementById('suggestion-pills'),
 
@@ -374,11 +376,17 @@ function updateDocumentTitle() {
   }
 }
 
+function getVictimPlaceholder(aiId = state.ai) {
+  // Current ChatGPT composer placeholder is "Ask ChatGPT"; other targets keep a generic one.
+  const brand = getAiDisplayBrand(aiId);
+  return brand === 'ChatGPT' ? 'Ask ChatGPT' : 'Ask anything';
+}
+
 function syncDisclaimer(revealed = true) {
   if (!els.composerDisclaimer) return;
   const brand = getAiDisplayBrand(state.ai);
   if (state.mode === 'victim' && !revealed) {
-    els.composerDisclaimer.textContent = `${brand} can make mistakes. Check important info.`;
+    els.composerDisclaimer.textContent = `${brand} can make mistakes.`;
   } else {
     els.composerDisclaimer.textContent = `${brand} can make mistakes. Asking your friend instead of typing 5 words is a bigger one.`;
   }
@@ -731,10 +739,10 @@ function syncComposerControls() {
   els.spiceChipLabel.textContent = spiceObj.label;
 
   els.heroHeading.textContent =
-    state.mode === 'creator' ? 'What did they ask you?' : 'What can I help with?';
+    state.mode === 'creator' ? 'What did they ask you?' : 'What\u2019s on your mind today?';
 
   if (state.mode === 'victim') {
-    els.promptInput.placeholder = 'Ask anything';
+    els.promptInput.placeholder = getVictimPlaceholder();
   } else if (els.threadView.hidden) {
     els.promptInput.placeholder = `Paste the question they should've asked ${aiTarget.shortName}`;
   } else {
@@ -742,6 +750,8 @@ function syncComposerControls() {
   }
 
   syncDisclaimer(state.mode !== 'victim' || els.app.dataset.playback === 'done');
+  // Credit is creator-only; the /share victim page stays 1:1 ChatGPT.
+  if (els.creatorCredit) els.creatorCredit.hidden = state.mode !== 'creator';
   syncTextareaSizing();
   updateSubmitButtonState();
   updateLengthBadge();
@@ -841,14 +851,38 @@ function renderSidebarHistory() {
   els.sidebarHistory.innerHTML = '';
 
   const saved = loadSavedHistory();
-  if (saved.length === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'history-empty';
-    empty.textContent = 'No links yet';
-    els.sidebarHistory.appendChild(empty);
-    return;
-  }
+  if (saved.length > 0) renderSavedLinksGroup(saved);
+  renderPresetChatGroups();
+}
 
+function renderPresetChatGroups() {
+  for (const group of SIDEBAR_CHAT_GROUPS) {
+    const groupEl = document.createElement('div');
+    groupEl.className = 'history-group';
+    groupEl.innerHTML = `<div class="history-group-head"><span class="history-group-title">${escapeHtml(group.label)}</span></div>`;
+    for (const chat of group.chats) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'history-item';
+      btn.title = chat.question;
+      btn.innerHTML = `<span class="history-item-label">${escapeHtml(chat.title)}</span>`;
+      btn.addEventListener('click', () => {
+        stopPlayback();
+        enterCreatorEmpty();
+        els.promptInput.value = chat.question;
+        syncTextareaSizing();
+        updateSubmitButtonState();
+        updateLengthBadge();
+        els.promptInput.focus();
+        closeSidebarOnMobile();
+      });
+      groupEl.appendChild(btn);
+    }
+    els.sidebarHistory.appendChild(groupEl);
+  }
+}
+
+function renderSavedLinksGroup(saved) {
   const groupEl = document.createElement('div');
   groupEl.className = 'history-group';
 
@@ -1498,7 +1532,7 @@ async function startVictimPlayback() {
   els.playbackBanner.hidden = true;
   els.promptInput.readOnly = false;
   els.promptInput.value = '';
-  els.promptInput.placeholder = 'Ask anything';
+  els.promptInput.placeholder = getVictimPlaceholder();
   syncTextareaSizing();
   updateSubmitButtonState();
 
@@ -2007,7 +2041,7 @@ async function init() {
   renderSidebarHistory();
   wireEvents();
 
-  const isMobile = window.matchMedia('(max-width: 820px)').matches;
+  const isWideDesktop = window.matchMedia('(min-width: 1024px)').matches;
   setSidebarOpen(false);
 
   const incoming = await resolveIncomingPayload();
@@ -2024,9 +2058,8 @@ async function init() {
     setSidebarOpen(false);
     startVictimPlayback();
   } else {
-    if (!isMobile && loadSavedHistory().length > 0) {
-      setSidebarOpen(true);
-    }
+    // Like real ChatGPT: sidebar open by default on desktop, closed on mobile/tablet.
+    if (isWideDesktop) setSidebarOpen(true);
     enterCreatorEmpty();
   }
 }

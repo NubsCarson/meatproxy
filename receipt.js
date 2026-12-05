@@ -169,7 +169,7 @@ export function renderMemeCard(canvas, opts) {
 
   ctx.font = `400 21px ${fontBase}`;
   ctx.fillStyle = palette.textMuted;
-  ctx.fillText('Ask anything', threadLeft + 26, compY + 39);
+  ctx.fillText(aiName === 'ChatGPT' ? 'Ask ChatGPT' : 'Ask anything', threadLeft + 26, compY + 39);
 
   const sendCx = threadRight - 34;
   const sendCy = compY + 32;
