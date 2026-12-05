@@ -25,31 +25,31 @@
         "da68c059b6a5"
       ],
       "## Story: Prompt construction and Network skill invites": [
-        "83388a3be1ae"
+        "e837220ed282"
       ],
       "Story: Prompt construction and Network skill invites / Canonical Network domains map to clean version-free SKILL.md URLs": [
         "47f38c8ab1fd",
         "d0fc46baa812"
       ],
       "Story: Prompt construction and Network skill invites / Prompt plan routes all four toggle combinations cleanly": [
-        "eadafc2962c5",
-        "10687492f3aa",
+        "fc44db9be449",
+        "8d81978b9ec7",
         "0685d19f78c9"
       ],
-      "Story: Prompt construction and Network skill invites / Question always comes first and skill URLs never carry a version query": [
-        "9fb163454c59",
-        "37bff0844949",
-        "21c908c388e4"
+      "Story: Prompt construction and Network skill invites / Skill line appears at the top when present and never carries a version query": [
+        "00b4230f1469",
+        "420364f3b144",
+        "f1d85df45b51"
       ],
       "Story: Prompt construction and Network skill invites / Disabling Network invite emits zero Network URL": [
         "e6b894560d8f",
         "8ee8fc49dff8",
-        "21c908c388e4"
+        "f1d85df45b51"
       ],
       "Story: Prompt construction and Network skill invites / Enabling Network invite preserves canonical direct join and skill routing": [
         "a73b3d89152d",
         "79fee94bce74",
-        "21c908c388e4"
+        "f1d85df45b51"
       ]
     },
     "spec/index.md": {
@@ -126,9 +126,9 @@
         "7bea445bc287"
       ],
       "Story: Global safety invariants / Every reachable session produces a valid version-free prompt plan": [
-        "be87b328a6c0",
-        "79f3bfc0d4df",
-        "28bd3e0fe6b4"
+        "c41df29bef4b",
+        "83107e4ca80e",
+        "ac9b145ebc23"
       ]
     }
   },

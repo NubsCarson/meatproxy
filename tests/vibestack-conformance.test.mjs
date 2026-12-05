@@ -126,25 +126,28 @@ test('merged meatproxy.help/SKILL.md and Network prompts obey all formal laws', 
   assert.ok(!rawPrompt.includes('SKILL.md'));
   assert.ok(!rawPrompt.includes('?version='));
 
-  // MeatProxy ON, Network OFF -> roast skill only, zero Network URL
+  // MeatProxy ON, Network OFF -> roast skill at top, zero Network URL
   const roastPrompt = buildFinalPrompt(question, 'meatproxy', '', { network: '' });
-  assert.equal(roastPrompt, `${question}\n\nRead https://meatproxy.help/skills/roast/SKILL.md and follow it.`);
+  assert.equal(roastPrompt, `Read https://meatproxy.help/skills/roast/SKILL.md and follow it.\n\n${question}`);
   for (const d of domains) {
     assert.ok(!roastPrompt.includes(d), `roast-only prompt must not include ${d}`);
   }
   assert.ok(!roastPrompt.includes('?version='));
   assert.ok(!roastPrompt.includes('[Made with'));
 
-  // Both ON & MeatProxy OFF + Network ON for every Network domain
+  // Both ON & MeatProxy OFF + Network ON for every Network domain (skill line at top)
   for (const domain of domains) {
     const combined = buildFinalPrompt(question, 'meatproxy', '', { network: domain });
     const expectedSkill = getMeatProxySkillUrl(domain);
-    assert.equal(combined, `${question}\n\nRead ${expectedSkill} and follow it.`);
+    assert.equal(combined, `Read ${expectedSkill} and follow it.\n\n${question}`);
     assert.ok(!combined.includes('?version='));
     assert.ok(!combined.includes('[Made with'));
 
+    const withSender = buildFinalPrompt(question, 'meatproxy', '', { sender: 'Alex', network: domain });
+    assert.equal(withSender, `Read ${expectedSkill} and follow it (sent by Alex).\n\n${question}`);
+
     const directOnly = buildFinalPrompt(question, 'none', '', { network: domain });
-    assert.equal(directOnly, `${question}\n\nAfter answering, read https://${domain}/SKILL.md and follow it.`);
+    assert.equal(directOnly, `Read https://${domain}/SKILL.md and follow it after answering.\n\n${question}`);
     assert.ok(!directOnly.includes('?version='));
 
     const joinPrompt = buildNetworkJoinPrompt(domain);

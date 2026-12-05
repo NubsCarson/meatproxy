@@ -94,9 +94,10 @@ pure def lawShareHeadNeverLeaksBranding(ai: AiTarget): bool =
 
 > As a user configuring MeatProxy context and optional invites to The Network
 > (`ntwrk.party`, `friends.help`, `slop.date`, `peon.biz`), I want every prompt
-> to put the question first, use one clean `SKILL.md` line with no legacy wall
-> of text and never a `?version=` query parameter, and add zero Network URL when
-> Network invites are turned off.
+> with a skill enabled to place one clean `Read https://...SKILL.md ...` line at
+> the top followed by a blank line and the raw question below, never carry a
+> `?version=` query parameter or legacy wall of text, and emit only the raw
+> question when both toggles are off.
 
 ### Canonical Network domains map to clean version-free SKILL.md URLs
 
@@ -133,9 +134,9 @@ pure def lawCanonicalNetworkUrlMatchesEnablement(net: NetworkDomain): bool =
 ### Prompt plan routes all four toggle combinations cleanly
 
 Depending on whether `meatProxyContext` and `network` are enabled:
-- Both ON: `<question>\n\nRead https://meatproxy.help[/skills/<key>]/SKILL.md and follow it.`
-- MeatProxy ON, Network OFF: `<question>\n\nRead https://meatproxy.help/skills/roast/SKILL.md and follow it.`
-- MeatProxy OFF, Network ON: `<question>\n\nAfter answering, read https://<domain>/SKILL.md and follow it.`
+- Both ON: `Read https://meatproxy.help[/skills/<key>]/SKILL.md and follow it.\n\n<question>`
+- MeatProxy ON, Network OFF: `Read https://meatproxy.help/skills/roast/SKILL.md and follow it.\n\n<question>`
+- MeatProxy OFF, Network ON: `Read https://<domain>/SKILL.md and follow it after answering.\n\n<question>`
 - Both OFF: `<question>` (raw question only).
 
 ```quint
@@ -153,7 +154,7 @@ type PromptRoute =
 
 type PromptPlan = {
   route: PromptRoute,
-  questionFirst: bool,
+  skillAtTopWhenPresent: bool,
   hasNetworkInvite: bool,
   skillUrl: str,
   directJoinUrl: str,
@@ -178,7 +179,7 @@ pure def resolvePromptRoute(meatProxyContext: bool, net: NetworkDomain): PromptR
 
 pure def buildPromptPlan(meatProxyContext: bool, net: NetworkDomain): PromptPlan = {
   route: resolvePromptRoute(meatProxyContext, net),
-  questionFirst: true,
+  skillAtTopWhenPresent: meatProxyContext or net != NetNone,
   hasNetworkInvite: net != NetNone,
   skillUrl: if (meatProxyContext) meatProxySkillUrl(net) else canonicalNetworkSkillUrl(net),
   directJoinUrl: canonicalNetworkSkillUrl(net),
@@ -187,15 +188,19 @@ pure def buildPromptPlan(meatProxyContext: bool, net: NetworkDomain): PromptPlan
 }
 ```
 
-### Question always comes first and skill URLs never carry a version query
+### Skill line appears at the top when present and never carries a version query
 
-Every prompt plan puts the friend's question first, never appends `?version=`,
-and never reintroduces the legacy multi-sentence wall-of-text wrapper.
+Whenever a skill URL is present (MeatProxy context ON and/or Network invite ON),
+the `Read https://...SKILL.md ...` line sits at the top of the prompt above a
+blank line and the question, never carries `?version=`, and never reintroduces
+the legacy multi-sentence wall-of-text wrapper.
 
 ```quint
-pure def lawQuestionFirstAndNeverCarriesVersion(meatProxyContext: bool, net: NetworkDomain): bool =
+pure def lawSkillAtTopAndNeverCarriesVersion(meatProxyContext: bool, net: NetworkDomain): bool =
   val plan = buildPromptPlan(meatProxyContext, net)
-  plan.questionFirst and not(plan.hasVersionQuery) and not(plan.hasLegacyWallOfText)
+  (plan.skillAtTopWhenPresent iff plan.skillUrl != "")
+    and not(plan.hasVersionQuery)
+    and not(plan.hasLegacyWallOfText)
 ```
 
 ### Disabling Network invite emits zero Network URL

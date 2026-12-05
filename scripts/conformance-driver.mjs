@@ -162,21 +162,19 @@ function assertPromptContract(aiVariant, meatProxyContext, networkVariant) {
   const wrapper = meatProxyContext ? 'meatproxy' : 'none';
   const prompt = buildFinalPrompt(QUESTION, wrapper, '', { network: netWire });
 
-  if (!prompt.startsWith(QUESTION)) {
-    throw new Error(`prompt did not start with raw question: ${prompt}`);
-  }
   if (prompt.includes('?version=') || prompt.includes('[Made with')) {
     throw new Error(`prompt violated clean skill contract: ${prompt}`);
   }
   if (meatProxyContext) {
     const expectedSkill = getMeatProxySkillUrl(netWire);
-    if (!prompt.includes(`Read ${expectedSkill} and follow it.`)) {
-      throw new Error(`expected merged skill ${expectedSkill} in prompt: ${prompt}`);
+    const expected = `Read ${expectedSkill} and follow it.\n\n${QUESTION}`;
+    if (prompt !== expected) {
+      throw new Error(`expected top-skill prompt "${expected}", got "${prompt}"`);
     }
   } else if (netWire) {
-    const expected = `After answering, read https://${netWire}/SKILL.md and follow it.`;
-    if (!prompt.includes(expected)) {
-      throw new Error(`expected direct network line ${expected} in prompt: ${prompt}`);
+    const expected = `Read https://${netWire}/SKILL.md and follow it after answering.\n\n${QUESTION}`;
+    if (prompt !== expected) {
+      throw new Error(`expected direct top-skill prompt "${expected}", got "${prompt}"`);
     }
   } else if (prompt !== QUESTION) {
     throw new Error(`expected raw question when both toggles off: ${prompt}`);
@@ -260,8 +258,11 @@ async function handleEvent(event) {
         harness.ctx
       );
       const rawText = await rawRes.text();
-      if (!rawText.startsWith(QUESTION) || rawText.includes('?version=')) {
+      if (!rawText.endsWith(QUESTION) || rawText.includes('?version=') || rawText.includes('[Made with')) {
         throw new Error(`/raw/${currentLinkId} violated prompt contract: ${rawText}`);
+      }
+      if ((meatProxyContext || NET_TO_WIRE[network]) && !rawText.startsWith('Read https://')) {
+        throw new Error(`/raw/${currentLinkId} did not put SKILL.md line at top: ${rawText}`);
       }
 
       state = {

@@ -308,13 +308,14 @@ pure def alwaysStealthAndRawTyping(s: Session): bool =
 
 ### Every reachable session produces a valid version-free prompt plan
 
-For every reachable session state, the derived prompt plan puts the question
-first, never carries `?version=`, never emits the legacy wall-of-text wrapper,
-and respects the Network enablement toggle.
+For every reachable session state, the derived prompt plan places any active
+`SKILL.md` line at the top above the question, never carries `?version=`, never
+emits the legacy wall-of-text wrapper, and respects the Network enablement toggle.
 
 ```quint
 pure def alwaysValidPromptPlan(s: Session): bool =
-  buildPromptPlan(s.meatProxyContext, s.network).questionFirst
+  (buildPromptPlan(s.meatProxyContext, s.network).skillAtTopWhenPresent
+    iff buildPromptPlan(s.meatProxyContext, s.network).skillUrl != "")
     and not(buildPromptPlan(s.meatProxyContext, s.network).hasVersionQuery)
     and not(buildPromptPlan(s.meatProxyContext, s.network).hasLegacyWallOfText)
     and (buildPromptPlan(s.meatProxyContext, s.network).hasNetworkInvite iff s.network != NetNone)
