@@ -1,6 +1,10 @@
 # MeatProxy
 
+[![MeatProxy: Stop being your friends' AI.](docs/hero.png)](https://meatproxy.help)
+
 **Stop being your friends' meat proxy for AI.**
+
+**Try it: [https://meatproxy.help](https://meatproxy.help)**
 
 Someone texts you a question they could have asked ChatGPT. Paste it into MeatProxy, send back the link, and they get a pixel-perfect ChatGPT page that types their question out for them, then drops them into a real ChatGPT, Claude, Perplexity, or Grok chat with the prompt already filled in.
 
@@ -8,6 +12,12 @@ Someone texts you a question they could have asked ChatGPT. Paste it into MeatPr
 - **Example link:** [meatproxy.help/share/Ux7ob2F8](https://meatproxy.help/share/Ux7ob2F8)
 
 Zero runtime dependencies. Runs on plain Node.js locally, or on Cloudflare Workers + D1 in production.
+
+## How it works
+
+1. **Paste their question.** Your friend texts you something ChatGPT could have answered. Drop it into [meatproxy.help](https://meatproxy.help).
+2. **Send the link.** You get a short `meatproxy.help/share/...` link that previews like a normal shared ChatGPT conversation.
+3. **Watch it type.** They open it, a ChatGPT-style page types their question out for them, then forwards them to the real AI with the prompt already filled in.
 
 ---
 
