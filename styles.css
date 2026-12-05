@@ -1,5 +1,5 @@
 /* ==========================================================================
-   MeatProxy — 1:1 ChatGPT UI (Zero Emojis, Crisp Lucide Icons)
+   MeatProxy — 1:1 2026 ChatGPT Monochrome UI (Zero Emojis, Crisp Lucide Icons)
    ========================================================================== */
 
 :root {
@@ -35,17 +35,13 @@
   --send-bg-light: #0d0d0d;
   --send-bg-dark: #ffffff;
   --send-fg-light: #ffffff;
-  --send-fg-dark: #0d0d0d;
+  --send-fg-dark: #171717;
 
-  --chip-active-bg-light: rgba(2, 133, 255, 0.1);
-  --chip-active-bg-dark: rgba(72, 170, 255, 0.15);
-  --chip-active-fg-light: #0067cc;
-  --chip-active-fg-dark: #6bb9ff;
-  --chip-active-border-light: rgba(2, 133, 255, 0.25);
-  --chip-active-border-dark: rgba(72, 170, 255, 0.32);
+  --cta-bg-light: #0d0d0d;
+  --cta-bg-dark: #ffffff;
+  --cta-fg-light: #ffffff;
+  --cta-fg-dark: #171717;
 
-  --accent-green-light: #0d8a68;
-  --accent-green-dark: #0e946f;
   --warn-light: #b45309;
   --warn-dark: #fbbf24;
 
@@ -75,10 +71,8 @@
   --border-strong: var(--border-strong-light);
   --send-bg: var(--send-bg-light);
   --send-fg: var(--send-fg-light);
-  --chip-active-bg: var(--chip-active-bg-light);
-  --chip-active-fg: var(--chip-active-fg-light);
-  --chip-active-border: var(--chip-active-border-light);
-  --accent-green: var(--accent-green-light);
+  --cta-bg: var(--cta-bg-light);
+  --cta-fg: var(--cta-fg-light);
   --warn: var(--warn-light);
   --shadow-composer: var(--shadow-composer-light);
   --shadow-popover: var(--shadow-popover-light);
@@ -101,10 +95,8 @@
     --border-strong: var(--border-strong-dark);
     --send-bg: var(--send-bg-dark);
     --send-fg: var(--send-fg-dark);
-    --chip-active-bg: var(--chip-active-bg-dark);
-    --chip-active-fg: var(--chip-active-fg-dark);
-    --chip-active-border: var(--chip-active-border-dark);
-    --accent-green: var(--accent-green-dark);
+    --cta-bg: var(--cta-bg-dark);
+    --cta-fg: var(--cta-fg-dark);
     --warn: var(--warn-dark);
     --shadow-composer: var(--shadow-composer-dark);
     --shadow-popover: var(--shadow-popover-dark);
@@ -128,17 +120,15 @@
     --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
     --send-bg: light-dark(var(--send-bg-light), var(--send-bg-dark));
     --send-fg: light-dark(var(--send-fg-light), var(--send-fg-dark));
-    --chip-active-bg: light-dark(var(--chip-active-bg-light), var(--chip-active-bg-dark));
-    --chip-active-fg: light-dark(var(--chip-active-fg-light), var(--chip-active-fg-dark));
-    --chip-active-border: light-dark(var(--chip-active-border-light), var(--chip-active-border-dark));
-    --accent-green: light-dark(var(--accent-green-light), var(--accent-green-dark));
+    --cta-bg: light-dark(var(--cta-bg-light), var(--cta-bg-dark));
+    --cta-fg: light-dark(var(--cta-fg-light), var(--cta-fg-dark));
     --warn: light-dark(var(--warn-light), var(--warn-dark));
     --scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
     --scrollbar-track: light-dark(var(--scrollbar-track-light), var(--scrollbar-track-dark));
   }
 
   color-scheme: light dark;
-  accent-color: var(--accent-green);
+  accent-color: var(--text-primary);
 
   --sidebar-width: 260px;
   --header-height: 56px;
@@ -195,7 +185,7 @@ a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 summary:focus-visible {
-  outline: 2px solid var(--chip-active-fg);
+  outline: 2px solid var(--text-primary);
   outline-offset: 2px;
 }
 
@@ -411,6 +401,12 @@ summary:focus-visible {
   flex-shrink: 0;
 }
 
+.history-empty {
+  margin: 12px 10px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
 .sidebar-footer {
   padding: 8px;
   border-top: 1px solid var(--border-subtle);
@@ -434,28 +430,19 @@ summary:focus-visible {
   background-color: var(--bg-hover);
 }
 
-.profile-avatar,
-.mini-avatar {
+.profile-avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #10a37f, #0b6e55);
-  color: #ffffff;
-  font-weight: 600;
-  flex-shrink: 0;
-}
-
-.profile-avatar {
   width: 32px;
   height: 32px;
+  border-radius: 999px;
+  background-color: var(--bg-active);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
   font-size: 12px;
-}
-
-.mini-avatar {
-  width: 28px;
-  height: 28px;
-  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
 }
 
 .profile-meta {
@@ -518,6 +505,22 @@ summary:focus-visible {
   display: none;
 }
 
+.app-shell[data-mode="victim"] #btn-new-roast-top {
+  display: none;
+}
+
+.app-shell[data-mode="victim"][data-playback="active"] #btn-sidebar-open {
+  display: none;
+}
+
+.header-settings-btn {
+  display: none;
+}
+
+.app-shell[data-mode="creator"][data-sidebar-open="false"] .header-settings-btn {
+  display: inline-flex;
+}
+
 .model-picker-btn {
   display: inline-flex;
   align-items: center;
@@ -530,6 +533,7 @@ summary:focus-visible {
   font-size: 17px;
   font-weight: 550;
   letter-spacing: -0.01em;
+  white-space: nowrap;
   transition: background-color 120ms ease;
 }
 
@@ -537,9 +541,17 @@ summary:focus-visible {
   background-color: var(--bg-hover);
 }
 
-.model-version {
-  color: var(--text-secondary);
-  font-weight: 450;
+.model-picker-btn:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.model-picker-btn:disabled:hover {
+  background-color: transparent;
+}
+
+.app-shell[data-mode="victim"] .model-picker-chevron {
+  display: none;
 }
 
 .model-picker-btn svg {
@@ -612,7 +624,7 @@ summary:focus-visible {
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background-color: var(--accent-green);
+  background-color: var(--text-primary);
   flex-shrink: 0;
   @media (prefers-reduced-motion: no-preference) {
     animation: soft-pulse 1.5s ease-in-out infinite;
@@ -958,12 +970,14 @@ a.url-value:hover {
 
 .action-pill.accent {
   border-color: transparent;
-  background-color: var(--accent-green);
-  color: #ffffff;
+  background-color: var(--cta-bg);
+  color: var(--cta-fg);
+  font-weight: 550;
 }
 
 .action-pill.accent:hover {
-  filter: brightness(1.06);
+  opacity: 0.88;
+  background-color: var(--cta-bg);
 }
 
 /* Collapsible prompt preview */
@@ -1068,7 +1082,7 @@ a.url-value:hover {
 .countdown-fill {
   height: 100%;
   width: 100%;
-  background-color: var(--accent-green);
+  background-color: var(--text-primary);
   transform-origin: left center;
   transform: scaleX(1);
 }
@@ -1079,27 +1093,58 @@ a.url-value:hover {
   margin: 0;
 }
 
-.viral-foot {
-  font-size: 12px;
-  color: var(--text-muted);
+.victim-foot-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12.5px;
+  color: var(--text-muted);
 }
 
-.viral-foot-link {
+.victim-foot-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.victim-foot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
   border: 0;
-  padding: 0;
+  border-radius: 8px;
   background: transparent;
   color: var(--text-secondary);
-  text-decoration: underline;
-  font-size: 12px;
+  font-size: 12.5px;
+  font-weight: 450;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
-.viral-foot-link:hover {
+.victim-foot-btn:hover {
+  background-color: var(--bg-hover);
   color: var(--text-primary);
+}
+
+.victim-foot-origin {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.victim-prompt-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.victim-prompt-panel[hidden] {
+  display: none;
 }
 
 /* 1:1 ChatGPT Pill Composer */
@@ -1116,12 +1161,12 @@ a.url-value:hover {
   width: 100%;
   max-width: var(--thread-max-width);
   background-color: var(--bg-surface);
-  border-radius: 28px;
+  border-radius: 26px;
   box-shadow: var(--shadow-composer);
-  padding: 12px 14px 10px;
+  padding: 10px 12px 9px 14px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   transition: box-shadow 150ms ease;
 }
 
@@ -1202,8 +1247,8 @@ a.url-value:hover {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 12px;
+  height: 32px;
+  padding: 0 11px;
   border-radius: 999px;
   border: 1px solid var(--border-subtle);
   background: transparent;
@@ -1216,12 +1261,11 @@ a.url-value:hover {
 .composer-chip:hover {
   background-color: var(--bg-hover);
   color: var(--text-primary);
+  border-color: var(--border-strong);
 }
 
-.composer-chip.active-chip {
-  background-color: var(--chip-active-bg);
-  color: var(--chip-active-fg);
-  border-color: var(--chip-active-border);
+.app-shell[data-mode="victim"] #btn-spice-menu {
+  display: none;
 }
 
 .length-badge {
@@ -1617,7 +1661,7 @@ dialog::backdrop {
   width: 24px;
   height: 24px;
   border-radius: 999px;
-  border: 2px solid var(--accent-green);
+  border: 2px solid var(--text-primary);
   opacity: 0;
   transform: scale(0.4);
   pointer-events: none;
@@ -1629,21 +1673,24 @@ dialog::backdrop {
   }
 }
 
-/* Manual-Popover Toasts */
+/* Manual-Popover Toasts (Top-Center below 56px Top Bar) */
 .toast-region {
   position: fixed;
-  inset: auto 16px 16px auto;
+  inset: 64px 0 auto 0;
+  display: flex;
+  justify-content: center;
   z-index: 1000;
   pointer-events: none;
 }
 
 .toast-item[popover="manual"] {
   position: fixed;
-  inset: auto 16px 16px auto;
+  inset: 64px auto auto 50%;
+  transform: translateX(-50%) translateY(-6px);
   margin: 0;
   max-inline-size: calc(100vw - 32px);
-  padding: 10px 12px 10px 14px;
-  border-radius: 12px;
+  padding: 9px 12px 9px 14px;
+  border-radius: 999px;
   border: 1px solid var(--border-strong);
   background-color: var(--bg-elevated);
   color: var(--text-primary);
@@ -1660,14 +1707,14 @@ dialog::backdrop {
   align-items: center;
   gap: 10px;
   opacity: 1;
-  transform: translateY(0);
+  transform: translateX(-50%) translateY(0);
 }
 
 @starting-style {
   .toast-item[popover="manual"]:popover-open {
     opacity: 0;
     @media (prefers-reduced-motion: no-preference) {
-      transform: translateY(8px);
+      transform: translateX(-50%) translateY(-8px);
     }
   }
 }
@@ -1751,10 +1798,6 @@ dialog::backdrop {
     display: none;
   }
 
-  #btn-header-make-own {
-    display: none;
-  }
-
   .model-picker-btn {
     font-size: 15.5px;
     padding: 6px 8px;
@@ -1775,5 +1818,7 @@ dialog::backdrop {
     flex-wrap: wrap;
     justify-content: center;
     text-align: center;
+    font-size: 12.5px;
+    padding: 6px 10px 6px 12px;
   }
 }

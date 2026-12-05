@@ -1,5 +1,5 @@
 /**
- * High-DPI 1:1 ChatGPT Meme Screenshot PNG Renderer (zero emojis, pure 1:1 ChatGPT aesthetic).
+ * High-DPI 1:1 2026 ChatGPT Monochrome Meme Screenshot PNG Renderer (zero emojis).
  */
 
 function wrapLines(ctx, text, maxWidth) {
@@ -33,7 +33,6 @@ export function renderMemeCard(canvas, opts) {
     thoughtText = '',
     punchline = '',
     aiName = 'ChatGPT',
-    modelVersion = '5.2',
     origin = '',
   } = opts;
 
@@ -50,8 +49,8 @@ export function renderMemeCard(canvas, opts) {
         textMuted: '#888888',
         thoughtLine: 'rgba(255,255,255,0.2)',
         sendBg: '#ffffff',
-        sendFg: '#0d0d0d',
-        badgeBg: 'rgba(255,255,255,0.07)',
+        sendFg: '#171717',
+        badgeBg: 'rgba(255,255,255,0.08)',
         badgeFg: '#b4b4b4',
       }
     : {
@@ -95,13 +94,8 @@ export function renderMemeCard(canvas, opts) {
 
   ctx.font = `600 26px ${fontBase}`;
   ctx.fillStyle = palette.textPrimary;
-  const brandLabel = aiName.startsWith('ChatGPT') ? 'ChatGPT' : aiName;
+  const brandLabel = aiName.startsWith('ChatGPT') || aiName === 'Temp Chat' ? 'ChatGPT' : aiName;
   ctx.fillText(brandLabel, 44, 54);
-  const brandW = ctx.measureText(brandLabel).width;
-
-  ctx.font = `400 25px ${fontBase}`;
-  ctx.fillStyle = palette.textSecondary;
-  ctx.fillText(modelVersion, 44 + brandW + 10, 54);
 
   const pillText =
     String(origin || '').trim() ||
@@ -198,8 +192,7 @@ export function renderMemeCard(canvas, opts) {
 
   ctx.font = `400 17px ${fontBase}`;
   ctx.fillStyle = palette.textMuted;
-  const footerText =
-    'ChatGPT can make mistakes. Asking your friend instead of typing 5 words is a bigger one.';
+  const footerText = `${brandLabel} can make mistakes. Asking your friend instead of typing 5 words is a bigger one.`;
   const footerW = ctx.measureText(footerText).width;
   ctx.fillText(footerText, (W - footerW) / 2, H - 24);
 }

@@ -223,6 +223,7 @@ function buildShareMetaTags({ ai, id, host }) {
     `  <title>${safeTitle}</title>`,
     `  <meta name="description" content="${safeDescription}">`,
     '  <meta name="robots" content="noindex, nofollow">',
+    '  <meta name="theme-color" content="#212121">',
     `  <link rel="canonical" href="${shareUrl}">`,
     '  <meta property="og:type" content="article">',
     `  <meta property="og:site_name" content="${safeSiteName}">`,
@@ -255,6 +256,7 @@ function buildNotFoundMetaTags({ host }) {
     `  <title>${title}</title>`,
     `  <meta name="description" content="${description}">`,
     '  <meta name="robots" content="noindex, nofollow">',
+    '  <meta name="theme-color" content="#212121">',
     '  <meta property="og:type" content="website">',
     `  <meta property="og:title" content="${title}">`,
     `  <meta property="og:description" content="${description}">`,
@@ -276,10 +278,13 @@ function stripDuplicateHeadMeta(headContent) {
   return headContent
     .replace(/[ \t]*<title\b[^>]*>[\s\S]*?<\/title>[ \t]*\r?\n?/gi, '')
     .replace(
-      /[ \t]*<meta\b[^>]*\b(?:name|property)\s*=\s*["'](?:description|robots|application-name|apple-mobile-web-app-title|og:[^"']*|twitter:[^"']*)["'][^>]*\/?>[ \t]*\r?\n?/gi,
+      /[ \t]*<meta\b[^>]*\b(?:name|property)\s*=\s*["'](?:description|robots|theme-color|application-name|apple-mobile-web-app-title|og:[^"']*|twitter:[^"']*)["'][^>]*\/?>[ \t]*\r?\n?/gi,
       ''
     )
-    .replace(/[ \t]*<link\b[^>]*\brel\s*=\s*["']canonical["'][^>]*\/?>[ \t]*\r?\n?/gi, '');
+    .replace(
+      /[ \t]*<link\b[^>]*\brel\s*=\s*["'](?:canonical|manifest)["'][^>]*\/?>[ \t]*\r?\n?/gi,
+      ''
+    );
 }
 
 function replaceShareHeadMeta(html, metaBlock) {
@@ -668,7 +673,10 @@ async function handleGetLink(request, env, id) {
 
 async function handleSharePage(request, env, ctx, id, url) {
   const headOnly = request.method === 'HEAD';
-  const host = url?.host || new URL(request.url).host || CANONICAL_HOST;
+  const parsedUrl = url || new URL(request.url);
+  const host = parsedUrl.host || CANONICAL_HOST;
+  const previewParam = parsedUrl.searchParams.get('preview');
+  const isPreview = previewParam === '1' || previewParam === 'true';
   const shareHeaders = {
     'X-Robots-Tag': 'noindex, nofollow',
   };
@@ -683,7 +691,7 @@ async function handleSharePage(request, env, ctx, id, url) {
     return htmlResponse(notFoundHtml, 404, { headOnly, extraHeaders: shareHeaders });
   }
 
-  if (!headOnly) {
+  if (!headOnly && !isPreview) {
     scheduleStatsWrite(env, ctx, 'trap_opened', {
       ai: record.ai,
       wrapper: record.wrapper,

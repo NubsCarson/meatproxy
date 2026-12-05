@@ -12,7 +12,7 @@ export const AI_TARGETS = {
     id: 'chatgpt',
     name: 'ChatGPT',
     shortName: 'ChatGPT',
-    version: '5.2',
+    version: '',
     desc: 'Default ChatGPT prompt',
     homeUrl: 'https://chatgpt.com/',
     buildUrl: (prompt) => `https://chatgpt.com/?q=${encodeURIComponent(prompt)}`,
@@ -21,7 +21,7 @@ export const AI_TARGETS = {
     id: 'chatgpt-search',
     name: 'ChatGPT Search',
     shortName: 'ChatGPT Search',
-    version: 'Web',
+    version: '',
     desc: 'ChatGPT with web search on',
     homeUrl: 'https://chatgpt.com/?hints=search',
     buildUrl: (prompt) => `https://chatgpt.com/?q=${encodeURIComponent(prompt)}&hints=search`,
@@ -30,7 +30,7 @@ export const AI_TARGETS = {
     id: 'chatgpt-temp',
     name: 'ChatGPT Temp Chat',
     shortName: 'Temp Chat',
-    version: 'Temp',
+    version: '',
     desc: 'Temporary chat (no history)',
     homeUrl: 'https://chatgpt.com/?temporary-chat=true',
     buildUrl: (prompt) => `https://chatgpt.com/?q=${encodeURIComponent(prompt)}&temporary-chat=true`,
@@ -39,7 +39,7 @@ export const AI_TARGETS = {
     id: 'claude',
     name: 'Claude',
     shortName: 'Claude',
-    version: 'Sonnet',
+    version: '',
     desc: 'Open in Claude',
     homeUrl: 'https://claude.ai/new',
     buildUrl: (prompt) => `https://claude.ai/new?q=${encodeURIComponent(prompt)}`,
@@ -48,7 +48,7 @@ export const AI_TARGETS = {
     id: 'perplexity',
     name: 'Perplexity',
     shortName: 'Perplexity',
-    version: 'Search',
+    version: '',
     desc: 'Open in Perplexity with citations',
     homeUrl: 'https://www.perplexity.ai/',
     buildUrl: (prompt) => `https://www.perplexity.ai/search?q=${encodeURIComponent(prompt)}`,
@@ -57,7 +57,7 @@ export const AI_TARGETS = {
     id: 'grok',
     name: 'Grok',
     shortName: 'Grok',
-    version: 'Auto',
+    version: '',
     desc: 'Open in Grok',
     homeUrl: 'https://grok.com/',
     buildUrl: (prompt) => `https://grok.com/?q=${encodeURIComponent(prompt)}`,
@@ -132,6 +132,7 @@ export const SPICE_MODES = {
     ],
     creatorPunchlines: [
       'Ready to send. Send it over and protect your peace.',
+      'Link ready. Let {ai} handle the follow-ups.',
     ],
   },
   polite: {
@@ -139,7 +140,7 @@ export const SPICE_MODES = {
     icon: 'smile',
     label: 'Chill',
     desc: 'Friendly nudge, zero drama.',
-    heroHeading: 'What could they have asked AI?',
+    heroHeading: 'What did they ask you?',
     steps: [
       'Step 1: Open {ai}.',
       'Step 2: Type your question...',
@@ -156,6 +157,7 @@ export const SPICE_MODES = {
     ],
     creatorPunchlines: [
       'Ready to send. Gentle nudge, zero group-chat drama.',
+      'Link ready. Friendly handoff straight to {ai}.',
     ],
   },
   menace: {
@@ -163,7 +165,7 @@ export const SPICE_MODES = {
     icon: 'skull',
     label: 'Brutal',
     desc: 'Zero mercy.',
-    heroHeading: 'Who wasted your time today?',
+    heroHeading: 'What did they ask you?',
     steps: [
       'Step 1: See this giant box?',
       'Step 2: Put what you texted {sender} in here...',
@@ -180,6 +182,7 @@ export const SPICE_MODES = {
     ],
     creatorPunchlines: [
       'Ready to send. Drop it in their DMs and mute notifications.',
+      'Link ready. Send it and reclaim your afternoon.',
     ],
   },
 };
@@ -203,14 +206,6 @@ export const QUICK_PILLS = [
   { icon: 'coffee', label: 'how to boil water', question: 'how to boil water step by step without burning the pot' },
   { icon: 'terminal', label: 'how to exit vim', question: 'how do i exit vim please hurry im stuck' },
   { icon: 'clock', label: 'what time is 3pm', question: 'what time is 3pm EST in EST' },
-  { icon: 'wifi', label: 'fix my wifi', question: 'why is my wifi not working can you fix it from your house' },
-];
-
-export const SIDEBAR_EXAMPLES = [
-  'how to boil water step by step',
-  'how do i exit vim im crying',
-  'what time is 3pm EST in EST',
-  'can you fix my wifi from your house',
 ];
 
 function normalizeSenderForPrompt(sender) {

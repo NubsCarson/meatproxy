@@ -5,7 +5,6 @@ import {
   DEFAULT_WRAPPER_ID,
   PROMPT_WRAPPERS,
   QUICK_PILLS,
-  SIDEBAR_EXAMPLES,
   SPICE_MODES,
   analyzeDeeplinkLength,
   buildFinalPrompt,
@@ -14,6 +13,23 @@ import {
   normalizeSpice,
 } from './presets.js';
 import { copyMemeCanvas, downloadMemeCanvas, renderMemeCard } from './receipt.js';
+
+const EXTRA_ICONS = {
+  share:
+    '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/>',
+  play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+  'rotate-ccw':
+    '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+};
+
+function iconSvg(name, size = 16, className = '') {
+  if (EXTRA_ICONS[name]) {
+    const cls = className ? `lucide-icon ${className}` : 'lucide-icon';
+    return `<svg class="${cls}" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${EXTRA_ICONS[name]}</svg>`;
+  }
+  return lucideIcon(name, size, className);
+}
 
 /* ==========================================================================
    Feature-Detected Polyfills & Fallbacks
@@ -119,6 +135,8 @@ const state = {
   shareId: null,
   shareUrl: '',
   rawUrl: '',
+  justCopiedUrl: '',
+  copyFeedbackTimer: null,
   mintVersion: 0,
   victimEdited: false,
   counterShareUrl: '',
@@ -128,6 +146,7 @@ const state = {
   playbackSkipRequested: false,
   countdownTimer: null,
   countdownCancelled: false,
+  countdownCleanup: null,
 };
 
 const els = {
@@ -142,14 +161,12 @@ const els = {
   btnOpenSettings: document.getElementById('btn-open-settings'),
   btnHeaderSettings: document.getElementById('btn-header-settings'),
   btnHeaderShare: document.getElementById('btn-header-share'),
-  btnHeaderMakeOwn: document.getElementById('btn-header-make-own'),
 
   profileAvatar: document.getElementById('profile-avatar'),
   profileName: document.getElementById('profile-name'),
-  headerAvatarInitials: document.getElementById('header-avatar-initials'),
 
+  modelPickerBtn: document.getElementById('model-picker-btn'),
   headerBrandName: document.getElementById('header-brand-name'),
-  headerModelVersion: document.getElementById('header-model-version'),
 
   playbackBanner: document.getElementById('playback-banner'),
   playbackCaption: document.getElementById('playback-caption'),
@@ -167,6 +184,7 @@ const els = {
   spiceChipIcon: document.getElementById('spice-chip-icon'),
   spiceChipLabel: document.getElementById('spice-chip-label'),
   composerLengthBadge: document.getElementById('composer-length-badge'),
+  composerDisclaimer: document.getElementById('composer-disclaimer'),
   btnSubmit: document.getElementById('btn-submit'),
   suggestionPills: document.getElementById('suggestion-pills'),
 
@@ -309,23 +327,29 @@ function dismissToast(toast, restoreFocus) {
 }
 
 async function copyToClipboardRaw(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
     try {
-      return document.execCommand('copy');
-    } catch {
-      return false;
-    } finally {
-      ta.remove();
-    }
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {}
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.top = '0';
+  ta.style.left = '-9999px';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  try {
+    ta.focus({ preventScroll: true });
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    ta.remove();
   }
 }
 
@@ -333,6 +357,48 @@ async function copyText(text, successMsg = 'Copied') {
   const ok = await copyToClipboardRaw(text);
   showToast(ok ? successMsg : 'Copy failed — copy manually');
   return ok;
+}
+
+function getAiDisplayBrand(aiId = state.ai) {
+  const target = AI_TARGETS[aiId] || AI_TARGETS.chatgpt;
+  return target.id.startsWith('chatgpt') ? 'ChatGPT' : target.shortName;
+}
+
+function updateDocumentTitle() {
+  if (state.mode === 'victim') {
+    document.title = getAiDisplayBrand(state.ai);
+  } else if (!els.threadView.hidden && state.question) {
+    document.title = 'Link ready — MeatProxy';
+  } else {
+    document.title = "MeatProxy — Stop being your friends' AI";
+  }
+}
+
+function syncDisclaimer(revealed = true) {
+  if (!els.composerDisclaimer) return;
+  const brand = getAiDisplayBrand(state.ai);
+  if (state.mode === 'victim' && !revealed) {
+    els.composerDisclaimer.textContent = `${brand} can make mistakes. Check important info.`;
+  } else {
+    els.composerDisclaimer.textContent = `${brand} can make mistakes. Asking your friend instead of typing 5 words is a bigger one.`;
+  }
+}
+
+async function shareLink(url) {
+  if (!url) return false;
+  const brand = getAiDisplayBrand(state.ai);
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({
+        title: `${brand} - Shared Conversation`,
+        url,
+      });
+      return true;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return false;
+    }
+  }
+  return copyText(url, 'Link copied');
 }
 
 /* ==========================================================================
@@ -616,7 +682,6 @@ function syncProfileUI() {
   const initials = getInitials(savedSender);
   els.profileName.textContent = display;
   els.profileAvatar.textContent = initials;
-  els.headerAvatarInitials.textContent = initials;
   els.settingSenderName.value = savedSender;
   els.settingMeatProxy.checked = state.meatProxyContext;
   els.settingAutoRedirect.checked = state.autoRedirect;
@@ -650,14 +715,33 @@ function syncComposerControls() {
   const aiTarget = AI_TARGETS[state.ai] || AI_TARGETS.chatgpt;
   const spiceObj = SPICE_MODES[normalizeSpice(state.spice)] || SPICE_MODES.passive;
 
-  els.headerBrandName.textContent = aiTarget.id.startsWith('chatgpt') ? 'ChatGPT' : aiTarget.shortName;
-  els.headerModelVersion.textContent = aiTarget.version;
+  els.headerBrandName.textContent =
+    state.mode === 'victim' ? getAiDisplayBrand(state.ai) : aiTarget.shortName;
+
+  if (state.mode === 'victim') {
+    els.modelPickerBtn.disabled = true;
+    els.modelPickerBtn.removeAttribute('popovertarget');
+    closePopoverSafe(els.modelPopover);
+  } else {
+    els.modelPickerBtn.disabled = false;
+    els.modelPickerBtn.setAttribute('popovertarget', 'model-popover');
+  }
+
   els.spiceChipIcon.innerHTML = lucideIcon(spiceObj.icon, 14);
   els.spiceChipLabel.textContent = spiceObj.label;
 
   els.heroHeading.textContent =
-    state.mode === 'creator' ? spiceObj.heroHeading : 'What can I help with?';
+    state.mode === 'creator' ? 'What did they ask you?' : 'What can I help with?';
 
+  if (state.mode === 'victim') {
+    els.promptInput.placeholder = 'Ask anything';
+  } else if (els.threadView.hidden) {
+    els.promptInput.placeholder = `Paste the question they should've asked ${aiTarget.shortName}`;
+  } else {
+    els.promptInput.placeholder = 'Paste another question...';
+  }
+
+  syncDisclaimer(state.mode !== 'victim' || els.app.dataset.playback === 'done');
   syncTextareaSizing();
   updateSubmitButtonState();
   updateLengthBadge();
@@ -757,77 +841,65 @@ function renderSidebarHistory() {
   els.sidebarHistory.innerHTML = '';
 
   const saved = loadSavedHistory();
-  if (saved.length > 0) {
-    const groupEl = document.createElement('div');
-    groupEl.className = 'history-group';
-
-    const head = document.createElement('div');
-    head.className = 'history-group-head';
-    head.innerHTML = `
-      <span class="history-group-title">Your links</span>
-      <button type="button" class="history-clear-btn" data-action="clear-history">Clear</button>
-    `;
-    head.querySelector('[data-action="clear-history"]').addEventListener('click', () => {
-      safeRemove(STORAGE_KEYS.history);
-      renderSidebarHistory();
-      showToast('Cleared saved links');
-    });
-    groupEl.appendChild(head);
-
-    for (const item of saved) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'history-item';
-      btn.dataset.active = String(state.question === item.question && !els.threadView.hidden);
-      const aiLabel = (AI_TARGETS[item.ai] || AI_TARGETS.chatgpt).shortName;
-      btn.innerHTML = `
-        <span class="history-item-label">${escapeHtml(item.question)}</span>
-        <span class="history-item-badge">${escapeHtml(aiLabel)}</span>
-      `;
-      btn.addEventListener('click', () => {
-        stopPlayback();
-        state.mode = 'creator';
-        state.question = item.question;
-        state.spice = normalizeSpice(item.spice);
-        state.ai = AI_TARGETS[item.ai] ? item.ai : 'chatgpt';
-        state.wrapper = item.wrapper || (state.meatProxyContext ? DEFAULT_WRAPPER_ID : 'none');
-        state.customWrapper = item.customWrapper || '';
-        state.autoRedirect = item.autoRedirect !== false;
-        state.sender = loadSavedSender();
-        state.shareId = item.shareId || null;
-        state.shareUrl = item.shareUrl || '';
-        state.rawUrl = item.rawUrl || '';
-        enterCreatorThread(Boolean(item.shareUrl), false);
-        closeSidebarOnMobile();
-      });
-      groupEl.appendChild(btn);
-    }
-    els.sidebarHistory.appendChild(groupEl);
+  if (saved.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'history-empty';
+    empty.textContent = 'No links yet';
+    els.sidebarHistory.appendChild(empty);
+    return;
   }
 
-  const examplesGroup = document.createElement('div');
-  examplesGroup.className = 'history-group';
-  examplesGroup.innerHTML = `<div class="history-group-head"><span class="history-group-title">Examples</span></div>`;
+  const groupEl = document.createElement('div');
+  groupEl.className = 'history-group';
 
-  for (const q of SIDEBAR_EXAMPLES) {
+  const head = document.createElement('div');
+  head.className = 'history-group-head';
+  head.innerHTML = `
+    <span class="history-group-title">Your links</span>
+    <button type="button" class="history-clear-btn" data-action="clear-history">Clear</button>
+  `;
+  head.querySelector('[data-action="clear-history"]').addEventListener('click', () => {
+    safeRemove(STORAGE_KEYS.history);
+    renderSidebarHistory();
+    showToast('Cleared saved links');
+  });
+  groupEl.appendChild(head);
+
+  for (const item of saved) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'history-item';
-    btn.innerHTML = `<span class="history-item-label">${escapeHtml(q)}</span>`;
+    const isActive =
+      !els.threadView.hidden &&
+      (state.shareId && item.shareId
+        ? state.shareId === item.shareId
+        : state.question === item.question && state.ai === item.ai);
+    btn.dataset.active = String(isActive);
+    const aiLabel = (AI_TARGETS[item.ai] || AI_TARGETS.chatgpt).shortName;
+    btn.innerHTML = `
+      <span class="history-item-label">${escapeHtml(item.question)}</span>
+      <span class="history-item-badge">${escapeHtml(aiLabel)}</span>
+    `;
     btn.addEventListener('click', () => {
       stopPlayback();
-      enterCreatorEmpty();
-      els.promptInput.value = q;
-      syncTextareaSizing();
-      updateSubmitButtonState();
-      updateLengthBadge();
-      els.promptInput.focus();
+      state.mode = 'creator';
+      state.question = item.question;
+      state.spice = normalizeSpice(item.spice);
+      state.ai = AI_TARGETS[item.ai] ? item.ai : 'chatgpt';
+      state.wrapper = item.wrapper || (state.meatProxyContext ? DEFAULT_WRAPPER_ID : 'none');
+      state.customWrapper = item.customWrapper || '';
+      state.autoRedirect = item.autoRedirect !== false;
+      state.sender = loadSavedSender();
+      state.shareId = item.shareId || null;
+      state.shareUrl = item.shareUrl || '';
+      state.rawUrl = item.rawUrl || '';
+      state.justCopiedUrl = '';
+      enterCreatorThread(Boolean(item.shareUrl), false);
       closeSidebarOnMobile();
     });
-    examplesGroup.appendChild(btn);
+    groupEl.appendChild(btn);
   }
-
-  els.sidebarHistory.appendChild(examplesGroup);
+  els.sidebarHistory.appendChild(groupEl);
 }
 
 /* ==========================================================================
@@ -864,9 +936,10 @@ function enterCreatorEmpty() {
   state.shareId = null;
   state.shareUrl = '';
   state.rawUrl = '';
-  document.title = 'ChatGPT';
+  state.justCopiedUrl = '';
 
   els.app.dataset.mode = 'creator';
+  delete els.app.dataset.playback;
   els.emptyState.hidden = false;
   els.threadView.hidden = true;
   els.threadView.innerHTML = '';
@@ -874,10 +947,9 @@ function enterCreatorEmpty() {
   els.suggestionPills.hidden = false;
   els.playbackBanner.hidden = true;
   els.btnHeaderShare.hidden = true;
-  els.btnHeaderMakeOwn.hidden = true;
 
   els.promptInput.readOnly = false;
-  els.promptInput.placeholder = "Paste the question they could've asked ChatGPT...";
+  updateDocumentTitle();
   syncComposerControls();
   renderSidebarHistory();
 }
@@ -885,24 +957,24 @@ function enterCreatorEmpty() {
 function enterCreatorThread(reuseExistingUrl = false, autoCopy = false) {
   stopPlayback();
   state.mode = 'creator';
-  document.title = `${state.question.slice(0, 36)} — ChatGPT`;
 
   els.app.dataset.mode = 'creator';
+  delete els.app.dataset.playback;
   els.emptyState.hidden = true;
   els.threadView.hidden = false;
   els.composerShell.dataset.centered = 'false';
   els.suggestionPills.hidden = true;
   els.playbackBanner.hidden = true;
   els.btnHeaderShare.hidden = false;
-  els.btnHeaderMakeOwn.hidden = true;
 
   els.promptInput.readOnly = false;
   els.promptInput.value = '';
-  els.promptInput.placeholder = 'Paste another question...';
+  updateDocumentTitle();
   syncComposerControls();
 
   if (reuseExistingUrl && state.shareUrl) {
     renderCreatorResult(true);
+    renderSidebarHistory();
   } else {
     mintAndRenderCreator(true, autoCopy);
   }
@@ -913,6 +985,7 @@ async function mintAndRenderCreator(shouldScroll = true, autoCopy = false) {
   state.shareId = null;
   state.shareUrl = '';
   state.rawUrl = '';
+  state.justCopiedUrl = '';
   renderCreatorResult(shouldScroll);
 
   const minted = await mintStealthLink(state);
@@ -934,22 +1007,42 @@ async function mintAndRenderCreator(shouldScroll = true, autoCopy = false) {
     rawUrl: state.rawUrl,
   });
 
-  renderCreatorResult(false);
-
   if (autoCopy && state.shareUrl) {
     const copied = await copyToClipboardRaw(state.shareUrl);
-    showToast(copied ? 'Link copied' : 'Link ready');
+    if (copied) {
+      state.justCopiedUrl = state.shareUrl;
+      renderCreatorResult(false);
+      showToast('Link copied');
+      scheduleCopiedReset();
+    } else {
+      renderCreatorResult(false);
+      showToast('Link ready — tap Copy link');
+    }
+  } else {
+    renderCreatorResult(false);
   }
 }
 
+function scheduleCopiedReset() {
+  clearTimeout(state.copyFeedbackTimer);
+  state.copyFeedbackTimer = setTimeout(() => {
+    state.justCopiedUrl = '';
+    const copyBtn = els.threadView.querySelector('[data-action="copy-share"]');
+    if (copyBtn) {
+      copyBtn.dataset.copied = 'false';
+      copyBtn.innerHTML = `${lucideIcon('copy', 14)}<span>Copy link</span>`;
+    }
+  }, 2200);
+}
+
 function renderCreatorResult(shouldScroll = true) {
-  document.title = `${state.question.slice(0, 36)} — ChatGPT`;
+  updateDocumentTitle();
   const finalPrompt = buildFinalPrompt(state.question, state.wrapper, state.customWrapper, {
     sender: getProseSender(),
     origin: getPromptOrigin(),
   });
   const linkInfo = analyzeDeeplinkLength(state.ai, finalPrompt);
-  const { aiTarget, spiceObj, thought, creatorLine } = getCurrentCopy();
+  const { aiTarget, creatorLine } = getCurrentCopy();
 
   els.threadView.innerHTML = '';
 
@@ -963,8 +1056,6 @@ function renderCreatorResult(shouldScroll = true) {
   const assistantRow = document.createElement('article');
   assistantRow.className = 'msg-assistant-row';
 
-  const details = buildThoughtDetails(spiceObj.thoughtDuration, thought, false);
-
   const prose = document.createElement('div');
   prose.className = 'assistant-prose';
   const p = document.createElement('p');
@@ -976,17 +1067,33 @@ function renderCreatorResult(shouldScroll = true) {
 
   const isMobileTouch = window.matchMedia('(pointer: coarse)').matches;
   const linkTargetAttrs = isMobileTouch ? '' : ' target="_blank" rel="noopener noreferrer"';
+  const supportsNativeShare = typeof navigator.share === 'function';
+  const isCopiedNow = Boolean(state.shareUrl && state.justCopiedUrl === state.shareUrl);
 
   const urlValueHtml = state.shareUrl
     ? `<a class="url-value" href="${escapeHtml(state.shareUrl)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(state.shareUrl)}">${escapeHtml(state.shareUrl)}</a>`
     : `<span class="url-value">Creating link...</span>`;
 
+  const shareBtnHtml = supportsNativeShare
+    ? `<button type="button" class="action-pill" data-action="native-share" ${state.shareUrl ? '' : 'disabled'}>
+         ${iconSvg('share', 14)}<span>Share</span>
+       </button>`
+    : '';
+
+  const previewHtml = state.shareId
+    ? `<a class="action-pill" href="${escapeHtml(`${state.shareUrl}?preview=1`)}" target="_blank" rel="noopener noreferrer" data-action="preview-prank">
+         ${iconSvg('play', 14)}<span>Preview</span>
+       </a>`
+    : `<button type="button" class="action-pill" data-action="preview-local" ${state.shareUrl ? '' : 'disabled'}>
+         ${iconSvg('play', 14)}<span>Preview</span>
+       </button>`;
+
   const openActionHtml = linkInfo.isTooLong
     ? `<button type="button" class="action-pill" data-action="smart-open">
-         ${lucideIcon('copy', 14)}<span>Copy &amp; Open</span>
+         ${lucideIcon('copy', 14)}<span>Copy &amp; Test in ${escapeHtml(aiTarget.shortName)}</span>
        </button>`
     : `<a class="action-pill" href="${escapeHtml(linkInfo.url)}"${linkTargetAttrs} data-action="open-ai">
-         ${lucideIcon('arrow-up-right', 14)}<span>Open</span>
+         ${lucideIcon('arrow-up-right', 14)}<span>Test in ${escapeHtml(aiTarget.shortName)}</span>
        </a>`;
 
   const rawOptionHtml =
@@ -999,8 +1106,8 @@ function renderCreatorResult(shouldScroll = true) {
   box.innerHTML = `
     <div class="url-row">
       ${urlValueHtml}
-      <button type="button" class="copy-btn" data-action="copy-share" ${state.shareUrl ? '' : 'disabled'}>
-        ${lucideIcon('copy', 14)}<span>Copy link</span>
+      <button type="button" class="copy-btn" data-action="copy-share" data-copied="${String(isCopiedNow)}" ${state.shareUrl ? '' : 'disabled'}>
+        ${isCopiedNow ? `${lucideIcon('check', 14)}<span>Copied</span>` : `${lucideIcon('copy', 14)}<span>Copy link</span>`}
       </button>
     </div>
 
@@ -1011,10 +1118,12 @@ function renderCreatorResult(shouldScroll = true) {
     }
 
     <div class="action-row">
-      ${openActionHtml}
-      <button type="button" class="action-pill" data-action="new-link">
-        ${lucideIcon('square-pen', 14)}<span>New link</span>
+      ${shareBtnHtml}
+      ${previewHtml}
+      <button type="button" class="action-pill" data-action="open-meme">
+        ${lucideIcon('image', 14)}<span>Save meme</span>
       </button>
+      ${openActionHtml}
     </div>
 
     <details class="prompt-preview">
@@ -1034,9 +1143,35 @@ function renderCreatorResult(shouldScroll = true) {
     </details>
   `;
 
-  box.querySelector('[data-action="copy-share"]').addEventListener('click', () => {
+  const copyShareBtn = box.querySelector('[data-action="copy-share"]');
+  copyShareBtn.addEventListener('click', async () => {
     if (!state.shareUrl) return;
-    copyText(state.shareUrl, 'Link copied');
+    const ok = await copyText(state.shareUrl, 'Link copied');
+    if (ok) {
+      state.justCopiedUrl = state.shareUrl;
+      copyShareBtn.dataset.copied = 'true';
+      copyShareBtn.innerHTML = `${lucideIcon('check', 14)}<span>Copied</span>`;
+      scheduleCopiedReset();
+    }
+  });
+
+  const nativeShareBtn = box.querySelector('[data-action="native-share"]');
+  if (nativeShareBtn) {
+    nativeShareBtn.addEventListener('click', () => {
+      if (!state.shareUrl) return;
+      shareLink(state.shareUrl);
+    });
+  }
+
+  const previewLocalBtn = box.querySelector('[data-action="preview-local"]');
+  if (previewLocalBtn) {
+    previewLocalBtn.addEventListener('click', () => {
+      startVictimPlayback();
+    });
+  }
+
+  box.querySelector('[data-action="open-meme"]').addEventListener('click', () => {
+    openMemeDialog();
   });
 
   const smartOpenBtn = box.querySelector('[data-action="smart-open"]');
@@ -1054,16 +1189,11 @@ function renderCreatorResult(shouldScroll = true) {
     openAiLink.addEventListener('click', () => trackEvent('ai_launched'));
   }
 
-  box.querySelector('[data-action="new-link"]').addEventListener('click', () => {
-    enterCreatorEmpty();
-    els.promptInput.focus();
-  });
-
   box.querySelector('[data-action="copy-prompt"]').addEventListener('click', () => {
     copyText(finalPrompt, 'Prompt copied');
   });
 
-  assistantRow.append(details, prose, box);
+  assistantRow.append(prose, box);
   els.threadView.append(userRow, assistantRow);
 
   if (shouldScroll) {
@@ -1199,6 +1329,10 @@ function cancelRedirectCountdown() {
     clearInterval(state.countdownTimer);
     state.countdownTimer = null;
   }
+  if (typeof state.countdownCleanup === 'function') {
+    state.countdownCleanup();
+    state.countdownCleanup = null;
+  }
   state.countdownCancelled = true;
 }
 
@@ -1268,31 +1402,32 @@ async function triggerCursorClick(runId) {
 
 async function startVictimPlayback() {
   stopPlayback();
+  setSidebarOpen(false);
   const runId = state.playbackRunId;
   state.mode = 'victim';
   state.victimEdited = false;
   state.counterShareUrl = '';
   state.countdownCancelled = false;
-  document.title = 'ChatGPT';
 
   const { steps } = getCurrentCopy();
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   els.app.dataset.mode = 'victim';
+  els.app.dataset.playback = 'active';
   els.emptyState.hidden = false;
   els.threadView.hidden = true;
   els.threadView.innerHTML = '';
   els.composerShell.dataset.centered = 'true';
   els.suggestionPills.hidden = true;
-  els.btnHeaderShare.hidden = false;
-  els.btnHeaderMakeOwn.hidden = false;
+  els.btnHeaderShare.hidden = true;
   els.playbackBanner.hidden = false;
   els.btnPlaybackPause.textContent = 'Pause';
 
   els.promptInput.value = '';
   els.promptInput.readOnly = true;
-  els.promptInput.placeholder = 'Ask anything';
+  updateDocumentTitle();
   syncComposerControls();
+  syncDisclaimer(false);
 
   if (prefersReducedMotion) {
     els.playbackBanner.hidden = true;
@@ -1395,7 +1530,7 @@ async function renderVictimStreamingSequence(runId) {
   }
   if (state.playbackRunId !== runId) return;
 
-  renderVictimFinishedThread(!state.playbackSkipRequested);
+  renderVictimFinishedThread(true);
 }
 
 async function handleVictimEdit(newText) {
@@ -1418,10 +1553,14 @@ function renderVictimFinishedThread(startCountdown = false) {
   cancelRedirectCountdown();
   state.countdownCancelled = false;
 
+  els.app.dataset.playback = 'done';
+  els.btnHeaderShare.hidden = false;
   els.emptyState.hidden = true;
   els.threadView.hidden = false;
   els.composerShell.dataset.centered = 'false';
   els.threadView.innerHTML = '';
+  updateDocumentTitle();
+  syncDisclaimer(true);
 
   const finalPrompt = buildFinalPrompt(state.question, state.wrapper, state.customWrapper, {
     sender: getProseSender(),
@@ -1461,7 +1600,7 @@ function renderVictimFinishedThread(startCountdown = false) {
        </a>`;
 
   const counterBtnHtml = state.victimEdited
-    ? `<button type="button" class="action-pill primary" data-action="copy-counter" ${state.counterShareUrl ? '' : 'disabled'}>
+    ? `<button type="button" class="action-pill" data-action="copy-counter" ${state.counterShareUrl ? '' : 'disabled'}>
          ${lucideIcon('send', 14)}<span>${state.counterShareUrl ? 'Send one back' : 'Creating link...'}</span>
        </button>`
     : '';
@@ -1472,7 +1611,7 @@ function renderVictimFinishedThread(startCountdown = false) {
         ? `<div class="countdown-bar-wrap" id="countdown-wrap">
              <div class="countdown-status-row">
                <span id="countdown-label">Opening ${escapeHtml(aiTarget.shortName)} in 5s...</span>
-               <button type="button" class="banner-btn" data-action="cancel-redirect">Cancel</button>
+               <button type="button" class="banner-btn" data-action="countdown-toggle">Cancel</button>
              </div>
              <div class="countdown-track"><div class="countdown-fill" id="countdown-fill"></div></div>
            </div>`
@@ -1487,52 +1626,43 @@ function renderVictimFinishedThread(startCountdown = false) {
 
     <div class="action-row">
       ${primaryLaunchHtml}
-      ${counterBtnHtml}
       <button type="button" class="action-pill" data-action="make-own">
         ${lucideIcon('square-pen', 14)}<span>Make your own</span>
       </button>
-      <button type="button" class="action-pill" data-action="open-meme">
-        ${lucideIcon('image', 14)}<span>Save meme</span>
-      </button>
+      ${counterBtnHtml}
     </div>
 
-    <details class="prompt-preview">
-      <summary class="prompt-preview-summary">
-        ${lucideIcon('chevron-right', 13, 'thought-chevron')}
-        <span>View prompt</span>
-      </summary>
-      <div class="prompt-preview-body">
-        <pre class="prompt-preview-code">${escapeHtml(finalPrompt)}</pre>
-        <div class="prompt-preview-footer">
-          <button type="button" class="mini-link-btn" data-action="copy-prompt">
-            ${lucideIcon('copy', 13)}<span>Copy prompt</span>
-          </button>
-          ${
-            linkInfo.isTooLong && state.rawUrl
-              ? `<a class="mini-link-btn" href="${escapeHtml(buildRawFetchDeeplink(state.ai, state.rawUrl))}"${linkTargetAttrs}>
-                   ${lucideIcon('link', 13)}<span>Open via raw link</span>
-                 </a>`
-              : ''
-          }
-        </div>
+    <div class="victim-foot-bar">
+      <div class="victim-foot-actions">
+        <button type="button" class="victim-foot-btn" data-action="open-meme">
+          ${lucideIcon('image', 13)}<span>Save meme</span>
+        </button>
+        <button type="button" class="victim-foot-btn" data-action="toggle-prompt" aria-expanded="false" aria-controls="victim-prompt-panel">
+          ${iconSvg('eye', 13)}<span>View prompt</span>
+        </button>
+        <button type="button" class="victim-foot-btn" data-action="replay">
+          ${iconSvg('rotate-ccw', 13)}<span>Replay</span>
+        </button>
       </div>
-    </details>
+      <span class="victim-foot-origin">${escapeHtml(getPromptOrigin())}</span>
+    </div>
 
-    <div class="viral-foot">
-      <span>Sent via ${escapeHtml(getPromptOrigin())}</span>
-      <button type="button" class="viral-foot-link" data-action="replay">Replay</button>
+    <div id="victim-prompt-panel" class="victim-prompt-panel" hidden>
+      <pre class="prompt-preview-code">${escapeHtml(finalPrompt)}</pre>
+      <div class="prompt-preview-footer">
+        <button type="button" class="mini-link-btn" data-action="copy-prompt">
+          ${lucideIcon('copy', 13)}<span>Copy prompt</span>
+        </button>
+        ${
+          linkInfo.isTooLong && state.rawUrl
+            ? `<a class="mini-link-btn" href="${escapeHtml(buildRawFetchDeeplink(state.ai, state.rawUrl))}"${linkTargetAttrs}>
+                 ${lucideIcon('link', 13)}<span>Open via raw link</span>
+               </a>`
+            : ''
+        }
+      </div>
     </div>
   `;
-
-  const cancelBtn = box.querySelector('[data-action="cancel-redirect"]');
-  if (cancelBtn) {
-    cancelBtn.addEventListener('click', () => {
-      cancelRedirectCountdown();
-      const wrap = box.querySelector('#countdown-wrap');
-      if (wrap) wrap.remove();
-      showToast('Redirect cancelled');
-    });
-  }
 
   const launchAi = box.querySelector('[data-action="launch-ai"]');
   if (launchAi) {
@@ -1562,6 +1692,15 @@ function renderVictimFinishedThread(startCountdown = false) {
     });
   }
 
+  const promptToggleBtn = box.querySelector('[data-action="toggle-prompt"]');
+  const promptPanel = box.querySelector('#victim-prompt-panel');
+  promptToggleBtn.addEventListener('click', () => {
+    cancelRedirectCountdown();
+    const isHidden = promptPanel.hidden;
+    promptPanel.hidden = !isHidden;
+    promptToggleBtn.setAttribute('aria-expanded', String(isHidden));
+  });
+
   box.querySelector('[data-action="copy-prompt"]').addEventListener('click', () => {
     copyText(finalPrompt, 'Prompt copied');
   });
@@ -1587,30 +1726,104 @@ function renderVictimFinishedThread(startCountdown = false) {
   if (shouldRunCountdown) {
     let remaining = 5000;
     const total = 5000;
+    let hoverPaused = false;
+    let interactionPaused = false;
+    const renderTime = performance.now();
+
+    const wrapEl = box.querySelector('#countdown-wrap');
     const labelEl = box.querySelector('#countdown-label');
     const fillEl = box.querySelector('#countdown-fill');
+    const toggleBtn = box.querySelector('[data-action="countdown-toggle"]');
 
-    state.countdownTimer = setInterval(() => {
-      if (state.countdownCancelled) {
-        clearInterval(state.countdownTimer);
-        state.countdownTimer = null;
-        return;
-      }
-      remaining -= 100;
+    const updateCountdownLabel = () => {
+      if (!labelEl) return;
       const secs = Math.max(0, Math.ceil(remaining / 1000));
-      if (labelEl) {
+      if (interactionPaused) {
+        labelEl.textContent = 'Countdown paused';
+        if (toggleBtn) toggleBtn.textContent = 'Resume';
+      } else if (hoverPaused) {
+        labelEl.textContent = `Paused while reading (${secs}s)`;
+        if (toggleBtn) toggleBtn.textContent = 'Cancel';
+      } else {
         labelEl.textContent =
           secs > 0
             ? `Opening ${aiTarget.shortName} in ${secs}s...`
             : `Opening ${aiTarget.shortName}...`;
+        if (toggleBtn) toggleBtn.textContent = 'Cancel';
       }
+    };
+
+    const onPointerEnter = (ev) => {
+      if (ev.pointerType === 'touch') return;
+      hoverPaused = true;
+      updateCountdownLabel();
+    };
+    const onPointerLeave = (ev) => {
+      if (ev.pointerType === 'touch') return;
+      hoverPaused = false;
+      updateCountdownLabel();
+    };
+    const onPointerDown = (ev) => {
+      if (toggleBtn && toggleBtn.contains(ev.target)) return;
+      interactionPaused = true;
+      updateCountdownLabel();
+    };
+    const onViewportScroll = () => {
+      if (performance.now() - renderTime < 300) return;
+      interactionPaused = true;
+      updateCountdownLabel();
+    };
+
+    els.threadView.addEventListener('pointerenter', onPointerEnter);
+    els.threadView.addEventListener('pointerleave', onPointerLeave);
+    els.threadView.addEventListener('pointerdown', onPointerDown);
+    els.chatViewport.addEventListener('scroll', onViewportScroll, { passive: true });
+
+    state.countdownCleanup = () => {
+      els.threadView.removeEventListener('pointerenter', onPointerEnter);
+      els.threadView.removeEventListener('pointerleave', onPointerLeave);
+      els.threadView.removeEventListener('pointerdown', onPointerDown);
+      els.chatViewport.removeEventListener('scroll', onViewportScroll);
+    };
+
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        if (interactionPaused) {
+          interactionPaused = false;
+          hoverPaused = false;
+          updateCountdownLabel();
+        } else {
+          cancelRedirectCountdown();
+          if (wrapEl) wrapEl.remove();
+          showToast('Redirect cancelled');
+        }
+      });
+    }
+
+    state.countdownTimer = setInterval(() => {
+      if (state.countdownCancelled) {
+        cancelRedirectCountdown();
+        return;
+      }
+      if (hoverPaused || interactionPaused) return;
+
+      remaining -= 100;
+      updateCountdownLabel();
       if (fillEl) {
         fillEl.style.transform = `scaleX(${Math.max(0, remaining / total).toFixed(3)})`;
       }
       if (remaining <= 0) {
-        clearInterval(state.countdownTimer);
-        state.countdownTimer = null;
+        cancelRedirectCountdown();
         trackEvent('ai_launched');
+        if (!isMobileTouch) {
+          const w = window.open(linkInfo.url, '_blank', 'noopener,noreferrer');
+          if (w) {
+            if (wrapEl) {
+              wrapEl.innerHTML = `<div class="countdown-status-row"><span>Opened in a new tab</span></div>`;
+            }
+            return;
+          }
+        }
         window.location.assign(linkInfo.url);
       }
     }, 100);
@@ -1622,15 +1835,14 @@ function renderVictimFinishedThread(startCountdown = false) {
    ========================================================================== */
 
 function openMemeDialog() {
-  const { aiTarget, spiceObj, thought, victimLine } = getCurrentCopy();
+  const { spiceObj, thought, victimLine } = getCurrentCopy();
   renderMemeCard(els.memeCanvas, {
     theme: getEffectiveTheme(),
     question: state.question || 'how to boil water step by step',
     thoughtDuration: spiceObj.thoughtDuration,
     thoughtText: thought,
     punchline: victimLine,
-    aiName: aiTarget.shortName,
-    modelVersion: aiTarget.version,
+    aiName: getAiDisplayBrand(state.ai),
     origin: getPromptOrigin(),
   });
   els.memeDialog.showModal();
@@ -1677,9 +1889,12 @@ function wireEvents() {
       state.mode === 'victim'
         ? state.counterShareUrl || window.location.href
         : state.shareUrl || buildLegacyQueryUrl(state);
-    copyText(link, 'Link copied');
+    if (window.matchMedia('(pointer: coarse)').matches && typeof navigator.share === 'function') {
+      shareLink(link);
+    } else {
+      copyText(link, 'Link copied');
+    }
   });
-  els.btnHeaderMakeOwn.addEventListener('click', goNew);
 
   const openSettings = () => {
     syncThemeUI();
@@ -1758,12 +1973,13 @@ function wireEvents() {
       return;
     }
 
+    const spiceObj = SPICE_MODES[normalizeSpice(state.spice)] || SPICE_MODES.passive;
     state.question = raw;
     state.sender = loadSavedSender();
     state.wrapper = state.meatProxyContext ? DEFAULT_WRAPPER_ID : 'none';
     state.customWrapper = '';
-    state.punchlineIndex = Math.floor(Math.random() * 2);
-    state.thoughtIndex = Math.floor(Math.random() * 2);
+    state.punchlineIndex = Math.floor(Math.random() * Math.max(1, spiceObj.creatorPunchlines.length));
+    state.thoughtIndex = Math.floor(Math.random() * Math.max(1, spiceObj.thoughts.length));
     enterCreatorThread(false, true);
   });
 
@@ -1791,9 +2007,8 @@ async function init() {
   renderSidebarHistory();
   wireEvents();
 
-  if (window.matchMedia('(max-width: 820px)').matches) {
-    setSidebarOpen(false);
-  }
+  const isMobile = window.matchMedia('(max-width: 820px)').matches;
+  setSidebarOpen(false);
 
   const incoming = await resolveIncomingPayload();
   if (incoming) {
@@ -1806,9 +2021,12 @@ async function init() {
     state.customWrapper = incoming.customWrapper;
     state.autoRedirect = incoming.autoRedirect;
     state.sender = incoming.sender;
-    syncComposerControls();
+    setSidebarOpen(false);
     startVictimPlayback();
   } else {
+    if (!isMobile && loadSavedHistory().length > 0) {
+      setSidebarOpen(true);
+    }
     enterCreatorEmpty();
   }
 }

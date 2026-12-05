@@ -344,9 +344,9 @@ function recordAggregateEvent(event, { ai, wrapper, spice } = {}) {
 
 function serializePayloadForHtmlScript(payload) {
   return JSON.stringify(payload)
-    .replace(/<\//g, '<\\/')
     .replace(/</g, '\\u003c')
     .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029');
 }
@@ -388,6 +388,7 @@ function buildShareMetaTags({ ai, id, host }) {
     `  <title>${safeTitle}</title>`,
     `  <meta name="description" content="${safeDescription}">`,
     '  <meta name="robots" content="noindex, nofollow">',
+    '  <meta name="theme-color" content="#212121">',
     `  <link rel="canonical" href="${shareUrl}">`,
     '  <meta property="og:type" content="article">',
     `  <meta property="og:site_name" content="${safeSiteName}">`,
@@ -420,6 +421,7 @@ function buildNotFoundMetaTags({ host }) {
     `  <title>${title}</title>`,
     `  <meta name="description" content="${description}">`,
     '  <meta name="robots" content="noindex, nofollow">',
+    '  <meta name="theme-color" content="#212121">',
     '  <meta property="og:type" content="website">',
     `  <meta property="og:title" content="${title}">`,
     `  <meta property="og:description" content="${description}">`,
@@ -441,10 +443,13 @@ function stripDuplicateHeadMeta(headContent) {
   return headContent
     .replace(/[ \t]*<title\b[^>]*>[\s\S]*?<\/title>[ \t]*\r?\n?/gi, '')
     .replace(
-      /[ \t]*<meta\b[^>]*\b(?:name|property)\s*=\s*["'](?:description|robots|application-name|apple-mobile-web-app-title|og:[^"']*|twitter:[^"']*)["'][^>]*\/?>[ \t]*\r?\n?/gi,
+      /[ \t]*<meta\b[^>]*\b(?:name|property)\s*=\s*["'](?:description|robots|theme-color|application-name|apple-mobile-web-app-title|og:[^"']*|twitter:[^"']*)["'][^>]*\/?>[ \t]*\r?\n?/gi,
       ''
     )
-    .replace(/[ \t]*<link\b[^>]*\brel\s*=\s*["']canonical["'][^>]*\/?>[ \t]*\r?\n?/gi, '');
+    .replace(
+      /[ \t]*<link\b[^>]*\brel\s*=\s*["'](?:canonical|manifest)["'][^>]*\/?>[ \t]*\r?\n?/gi,
+      ''
+    );
 }
 
 function replaceShareHeadMeta(html, metaBlock) {
@@ -646,9 +651,11 @@ function handleGetLink(req, res, id) {
   sendJson(res, 200, formatLinkResponse(record), { headOnly });
 }
 
-async function handleSharePage(req, res, id) {
+async function handleSharePage(req, res, id, url) {
   const headOnly = req.method === 'HEAD';
   const host = getRequestHost(req);
+  const previewParam = url?.searchParams?.get('preview');
+  const isPreview = previewParam === '1' || previewParam === 'true';
   const record = Object.hasOwn(linksStore, id) ? linksStore[id] : null;
   const indexHtml = await fs.readFile(path.join(__dirname, 'index.html'), 'utf8');
 
@@ -664,7 +671,7 @@ async function handleSharePage(req, res, id) {
     return;
   }
 
-  if (!headOnly) {
+  if (!headOnly && !isPreview) {
     recordAggregateEvent('trap_opened', {
       ai: record.ai,
       wrapper: record.wrapper,
@@ -908,7 +915,7 @@ const server = http.createServer(async (req, res) => {
         sendText(res, 405, 'Method not allowed', { extraHeaders: { Allow: 'GET, HEAD' } });
         return;
       }
-      await handleSharePage(req, res, shareMatch[1]);
+      await handleSharePage(req, res, shareMatch[1], url);
       return;
     }
 

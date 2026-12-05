@@ -25,6 +25,7 @@ const CLIENT_ASSETS = [
   'receipt.js',
   'favicon.svg',
   'favicon-32.png',
+  'favicon-192.png',
   'apple-touch-icon.png',
   'og-home.png',
   'og-share.png',

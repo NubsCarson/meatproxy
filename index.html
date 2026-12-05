@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- OG:START -->
   <title>MeatProxy — Stop being your friends' AI</title>
-  <meta name="description" content="Turn your friends' easily-Googled questions into a 1:1 ChatGPT link that types their question and sends them straight to real ChatGPT, Claude, Perplexity, or Grok.">
+  <meta name="description" content="Send a ChatGPT link that types their question for them and forwards them straight to AI.">
   <link rel="canonical" href="https://meatproxy.help/">
   <meta name="robots" content="index, follow">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MeatProxy">
   <meta property="og:title" content="MeatProxy — Stop being your friends' AI">
-  <meta property="og:description" content="Turn your friends' easily-Googled questions into a 1:1 ChatGPT link that types their question and sends them straight to real ChatGPT, Claude, Perplexity, or Grok.">
+  <meta property="og:description" content="Send a ChatGPT link that types their question for them and forwards them straight to AI.">
   <meta property="og:url" content="https://meatproxy.help/">
   <meta property="og:image" content="https://meatproxy.help/og-home.png">
   <meta property="og:image:width" content="1200">
@@ -21,7 +21,7 @@
   <meta property="og:locale" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="MeatProxy — Stop being your friends' AI">
-  <meta name="twitter:description" content="Turn your friends' easily-Googled questions into a 1:1 ChatGPT link that types their question and sends them straight to real ChatGPT, Claude, Perplexity, or Grok.">
+  <meta name="twitter:description" content="Send a ChatGPT link that types their question for them and forwards them straight to AI.">
   <meta name="twitter:image" content="https://meatproxy.help/og-home.png">
   <meta name="twitter:image:alt" content="MeatProxy: Stop being your friends' AI. A dark ChatGPT-style prompt box at meatproxy.help.">
   <!-- OG:END -->
@@ -32,16 +32,16 @@
         localStorage.getItem('color-scheme') ?? 'light dark';
     } catch (_) {}
   </script>
-  <meta name="theme-color" content="#212121" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#212121">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <div id="app" class="app-shell" data-sidebar-open="true" data-mode="creator">
+  <div id="app" class="app-shell" data-sidebar-open="false" data-mode="creator">
     <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
 
     <!-- Left Sidebar (1:1 ChatGPT navigation) -->
@@ -102,8 +102,7 @@
           <!-- Single AI Target Selector -->
           <button id="model-picker-btn" type="button" class="model-picker-btn" popovertarget="model-popover" aria-label="Choose AI">
             <span id="header-brand-name" class="model-name">ChatGPT</span>
-            <span id="header-model-version" class="model-version">5.2</span>
-            <svg class="lucide-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg class="lucide-icon model-picker-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="m6 9 6 6 6-6"/>
             </svg>
           </button>
@@ -117,12 +116,10 @@
             <span>Share</span>
           </button>
 
-          <button id="btn-header-make-own" type="button" class="header-pill-btn primary" hidden>
-            Make your own
-          </button>
-
-          <button id="btn-header-settings" type="button" class="icon-btn header-avatar-btn" title="Settings" aria-label="Settings">
-            <span id="header-avatar-initials" class="mini-avatar">MP</span>
+          <button id="btn-header-settings" type="button" class="icon-btn header-settings-btn" title="Settings" aria-label="Settings">
+            <svg class="lucide-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>
+            </svg>
           </button>
         </div>
       </header>
@@ -150,12 +147,12 @@
       <div id="composer-shell" class="composer-shell" data-centered="true">
         <form id="prompt-form" class="composer-card" novalidate>
           <div class="growable-textarea" data-replicated-value="">
-            <label for="prompt-input" class="visually-hidden">Question to send to ChatGPT</label>
+            <label for="prompt-input" class="visually-hidden">Question to send to AI</label>
             <textarea
               id="prompt-input"
               class="prompt-input"
               rows="1"
-              placeholder="Paste the question they could've asked ChatGPT..."
+              placeholder="Paste the question they should've asked ChatGPT"
               autocomplete="off"
               spellcheck="true"
             ></textarea>
@@ -163,11 +160,11 @@
 
           <div class="composer-toolbar">
             <div class="composer-tools-left">
-              <!-- Single Tone Selector -->
+              <!-- Monochrome Ghost Tone Selector (Creator mode only) -->
               <button
                 id="btn-spice-menu"
                 type="button"
-                class="composer-chip active-chip"
+                class="composer-chip"
                 popovertarget="spice-popover"
                 title="Tone"
               >
@@ -197,7 +194,7 @@
         <div id="suggestion-pills" class="suggestion-pills" aria-label="Examples"></div>
 
         <p id="composer-disclaimer" class="composer-disclaimer">
-          ChatGPT can make mistakes. Asking your friend instead of typing 5 words is a bigger one.
+          ChatGPT can make mistakes. Check important info.
         </p>
       </div>
     </div>

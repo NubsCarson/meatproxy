@@ -16,8 +16,8 @@ Zero runtime dependencies. Runs on plain Node.js locally, or on Cloudflare Worke
 | Feature | What it does |
 | --- | --- |
 | **1:1 ChatGPT UI** | Faithful ChatGPT layout in light, dark, and system themes, built with modern CSS (`light-dark()`, `field-sizing: content`, native `<dialog>` and `[popover]`) and crisp inline SVG icons. |
-| **Stealth link previews** | `/share/:id` and `/c/:id` render as a plain "ChatGPT - Shared Conversation" OpenGraph / Twitter `summary_large_image` card in Discord, iMessage, Slack, and X. Nothing spoils the joke before the click. |
-| **Animated typing playback** | An animated cursor types the question into the composer and presses send. Pause and skip controls, `prefers-reduced-motion` support, and a cancelable auto-open countdown. |
+| **Stealth link previews** | `/share/:id` and `/c/:id` strip the web manifest and render target-matched OpenGraph / Twitter `summary_large_image` cards ("ChatGPT - Shared Conversation", "Claude - Shared Conversation", "Perplexity - Shared Thread", or "Grok - Shared Conversation") in Discord, iMessage, Slack, and X with zero MeatProxy branding in `<head>`. |
+| **Animated typing playback** | An animated cursor types the question into the composer and presses send. Pause and skip controls, `prefers-reduced-motion` support, and a cancelable auto-open countdown. Append `?preview=1` to preview a link without incrementing open counts. |
 | **Meat Proxy prompt context** | Optional (on by default) prompt wrapper that tells the target AI why your friend was sent there, so the answer arrives with a gentle roast. Toggle it in Settings. |
 | **Multi-AI deeplinks** | One model picker for ChatGPT, ChatGPT Search, ChatGPT Temporary Chat, Claude, Perplexity, and Grok. On mobile, links use Universal Links so the native app opens when installed. |
 | **Three tones** | Sarcastic, Chill, or Brutal playback copy. |
@@ -43,7 +43,7 @@ Zero runtime dependencies. Runs on plain Node.js locally, or on Cloudflare Worke
 | `schema.sql` | D1 schema (`links`, `stats`). |
 | `wrangler.jsonc` | Worker + D1 + static assets config. |
 | `build.mjs` | Syntax-checks every module and copies static assets to `dist/`. |
-| `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`, `site.webmanifest` | Icons and web app manifest. |
+| `favicon.svg`, `favicon-32.png`, `favicon-192.png`, `apple-touch-icon.png`, `site.webmanifest` | Icons and web app manifest (manifest stripped on `/share/:id` and `/c/:id`). |
 | `og-home.png`, `og-share.png` | 1200x630 social preview cards (homepage and stealth share). |
 | `robots.txt`, `sitemap.xml` | Crawl rules; share, raw, and API routes are disallowed. |
 
@@ -132,7 +132,7 @@ This runs `node --check` on every module and writes the static client to `dist/`
 - **Aggregate counters only.** Stats are anonymous event totals by AI target, tone, and wrapper. No prompt text is ever counted.
 - **No tracking.** No IP addresses, user agents, cookies, fingerprints, or third-party analytics are logged or stored.
 - **Shared links stay out of search.** `/share/:id` and `/c/:id` send `noindex, nofollow`, and `robots.txt` disallows `/share/`, `/c/`, `/raw/`, and `/api/`.
-- **Locked-down raw prompts.** `/raw/:id` is served as `text/plain` with `Content-Security-Policy: default-src 'none'` and `X-Robots-Tag: noindex`.
+- **Locked-down raw prompts.** `/raw/:id` is served as `text/plain` with `Content-Security-Policy: default-src 'none'` and `X-Robots-Tag: noindex, nofollow`.
 - **Escaped server-side injection.** Link data embedded into HTML is JSON-serialized and escaped (`<`, `>`, `&`, U+2028, U+2029) to prevent script injection; metadata attributes are HTML-escaped.
 - **Not affiliated** with OpenAI, Anthropic, Perplexity, or xAI. MeatProxy is a parody and deeplink utility; all trademarks belong to their owners.
 
