@@ -202,7 +202,7 @@ function makeInitialState() {
     ai: 'ChatGPT',
     spice: 'Passive',
     meatProxyContext: true,
-    network: 'NtwrkParty',
+    network: 'NetNone',
     autoRedirect: true,
     openCount: 0,
     previewCount: 0,

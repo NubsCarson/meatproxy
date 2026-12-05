@@ -60,14 +60,14 @@
         "d8f5f39cf145"
       ],
       "Story: Create and share a stealth link / A fresh session starts idle in creator mode with default settings": [
-        "6c18b6eb2dad",
-        "5c0a9036b858",
+        "ed902dd86b85",
+        "3ced350b1746",
         "38636818a381"
       ],
       "Story: Create and share a stealth link / Creating a link records the chosen settings and enters link-ready state": [
         "ec1ed7c4f102",
         "27b698035a91",
-        "752e14bf21b1"
+        "e46bd3fc3acf"
       ],
       "## Story: Victim playback, preview isolation, and cancelable handoff": [
         "d919ba28d59e"
@@ -75,37 +75,37 @@
       "Story: Victim playback, preview isolation, and cancelable handoff / Opening a share link starts stealth raw-question playback and respects preview mode": [
         "99ae6f21b40d",
         "57ed0c477f66",
-        "752e14bf21b1"
+        "e46bd3fc3acf"
       ],
       "Story: Victim playback, preview isolation, and cancelable handoff / Finishing typing enters a countdown only when auto-redirect is enabled": [
         "db607c23063f",
         "9bb7ec04c907",
-        "752e14bf21b1"
+        "e46bd3fc3acf"
       ],
       "Story: Victim playback, preview isolation, and cancelable handoff / The auto-redirect countdown can be cancelled at any time": [
         "457b3316ad1e",
         "1893d235a84f",
-        "752e14bf21b1"
+        "e46bd3fc3acf"
       ],
       "Story: Victim playback, preview isolation, and cancelable handoff / Auto-handoff fires only from an active uncancelled countdown": [
         "4b5e62fa58e3",
         "e534751122b3",
-        "752e14bf21b1"
+        "e46bd3fc3acf"
       ],
       "Story: Victim playback, preview isolation, and cancelable handoff / A viewer can always launch the target AI manually": [
         "abaac376f268",
         "2ba798935a9a",
-        "752e14bf21b1"
+        "e46bd3fc3acf"
       ],
       "Story: Victim playback, preview isolation, and cancelable handoff / Replaying playback never inflates open or preview counts": [
         "98ee50c59969",
         "e023bb24ef01",
-        "752e14bf21b1"
+        "e46bd3fc3acf"
       ],
       "Story: Victim playback, preview isolation, and cancelable handoff / Returning to creator mode clears victim playback cleanly": [
         "8953543f359d",
         "c901fbe8b871",
-        "752e14bf21b1"
+        "e46bd3fc3acf"
       ],
       "## Story: Global safety invariants": [
         "3a0ad24bdcd7"
@@ -113,22 +113,22 @@
       "Story: Global safety invariants / Open and preview counts are never negative": [
         "90a61f8a3657",
         "258d9cb71ccc",
-        "752e14bf21b1"
+        "e46bd3fc3acf"
       ],
       "Story: Global safety invariants / Countdown state stays synchronized with phase and auto-redirect": [
         "23137013aae8",
         "2becb03cf37e",
-        "752e14bf21b1"
+        "e46bd3fc3acf"
       ],
       "Story: Global safety invariants / Victim and handoff states always preserve stealth head and raw-only typing": [
         "9105285a8f94",
         "bff44acc5a0d",
-        "7bea445bc287"
+        "a8d9ff6bfb93"
       ],
       "Story: Global safety invariants / Every reachable session produces a valid version-free prompt plan": [
         "c41df29bef4b",
         "83107e4ca80e",
-        "ac9b145ebc23"
+        "a6eeebea8544"
       ]
     }
   },

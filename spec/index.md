@@ -17,8 +17,8 @@ See also [Prompt, Skill & Stealth Branding Laws](./prompt.md).
 ### A fresh session starts idle in creator mode with default settings
 
 A new session begins in `CreatorIdle` with ChatGPT, sarcastic (`Passive`) tone,
-MeatProxy context enabled, `ntwrk.party` selected, auto-redirect enabled, zero
-opens and zero previews, and no active countdown.
+MeatProxy context enabled, Network invite disabled (`NetNone`), auto-redirect
+enabled, zero opens and zero previews, and no active countdown.
 
 ```quint
 import prompt.* from "./prompt"
@@ -53,7 +53,7 @@ pure val initial: Session = {
   ai: ChatGPT,
   spice: Passive,
   meatProxyContext: true,
-  network: NtwrkParty,
+  network: NetNone,
   autoRedirect: true,
   openCount: 0,
   previewCount: 0,

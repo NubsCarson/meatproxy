@@ -178,6 +178,14 @@ test('worker /share/:id and /c/:id stay stealth, isolate ?preview=1 from trap_op
   const indexHtml = await fs.readFile(path.join(REPO_ROOT, 'index.html'), 'utf8');
   const appJs = await fs.readFile(path.join(REPO_ROOT, 'app.js'), 'utf8');
   assert.ok(appJs.includes('const textToType = state.question;'), 'app.js playback must type only raw state.question');
+  assert.ok(
+    appJs.includes("const initialNetworkInvite = safeGet(STORAGE_KEYS.networkInvite, 'false') === 'true';"),
+    'app.js must default networkInvite to false (opt-in)'
+  );
+  assert.ok(
+    indexHtml.includes('<input id="setting-network-invite" type="checkbox">'),
+    'index.html must render #setting-network-invite unchecked by default'
+  );
 
   const harness = createInMemoryWorkerEnv(indexHtml);
 

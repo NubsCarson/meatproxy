@@ -126,7 +126,7 @@ function saveToHistory(entry) {
 }
 
 const initialMeatProxy = safeGet(STORAGE_KEYS.meatProxy, 'true') !== 'false';
-const initialNetworkInvite = safeGet(STORAGE_KEYS.networkInvite, 'true') !== 'false';
+const initialNetworkInvite = safeGet(STORAGE_KEYS.networkInvite, 'false') === 'true';
 const initialNetworkDomain =
   normalizeNetworkDomain(safeGet(STORAGE_KEYS.networkDomain, DEFAULT_NETWORK_DOMAIN)) ||
   DEFAULT_NETWORK_DOMAIN;
