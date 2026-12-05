@@ -66,7 +66,7 @@ export function buildNetworkJoinPrompt(domain = DEFAULT_NETWORK_DOMAIN) {
 export function buildNetworkAppendLine(domain) {
   const valid = normalizeNetworkDomain(domain);
   if (!valid) return '';
-  return `After answering, read https://${valid}/SKILL.md and follow it.`;
+  return `Read https://${valid}/SKILL.md and follow it after answering.`;
 }
 
 export const AI_TARGETS = {
@@ -135,7 +135,7 @@ export const PROMPT_WRAPPERS = {
       const skillUrl = getMeatProxySkillUrl(network);
       const customSender = normalizeCustomSender(sender);
       const senderSuffix = customSender ? ` (sent by ${customSender})` : '';
-      return `${question}\n\nRead ${skillUrl} and follow it${senderSuffix}.`;
+      return `Read ${skillUrl} and follow it${senderSuffix}.\n\n${question}`;
     },
   },
   'meatproxy-roast': {
@@ -345,7 +345,7 @@ export function buildFinalPrompt(
 
   if (wrapperId === 'none') {
     const networkLine = buildNetworkAppendLine(validNetwork);
-    return networkLine ? `${cleanQ}\n\n${networkLine}` : cleanQ;
+    return networkLine ? `${networkLine}\n\n${cleanQ}` : cleanQ;
   }
 
   if (wrapperId === 'custom' && cleanCustom) {
@@ -354,7 +354,7 @@ export function buildFinalPrompt(
         ? `${cleanCustom} ${cleanQ}`
         : `${cleanCustom}: ${cleanQ}`;
     const networkLine = buildNetworkAppendLine(validNetwork);
-    return networkLine ? `${basePrompt}\n\n${networkLine}` : basePrompt;
+    return networkLine ? `${networkLine}\n\n${basePrompt}` : basePrompt;
   }
 
   const wrapper = PROMPT_WRAPPERS[wrapperId] || PROMPT_WRAPPERS[DEFAULT_WRAPPER_ID];
@@ -366,7 +366,7 @@ export function buildFinalPrompt(
   const cleanOrigin = String(origin || '').trim() || 'meatproxy.help';
   const basePrompt = wrapper.build({ question: cleanQ, sender: cleanSender, origin: cleanOrigin });
   const networkLine = buildNetworkAppendLine(validNetwork);
-  return networkLine ? `${basePrompt}\n\n${networkLine}` : basePrompt;
+  return networkLine ? `${networkLine}\n\n${basePrompt}` : basePrompt;
 }
 
 export function buildAiDeeplink(aiId, finalPrompt) {

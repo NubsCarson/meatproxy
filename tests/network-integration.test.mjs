@@ -51,12 +51,12 @@ test('buildFinalPrompt produces razor-clean single-line skill prompts for all 4 
   // 1. Both OFF -> raw question
   assert.equal(buildFinalPrompt(question, 'none', '', { network: '' }), question);
 
-  // 2. MeatProxy ON, Network OFF -> /skills/roast/SKILL.md
+  // 2. MeatProxy ON, Network OFF -> /skills/roast/SKILL.md at top
   const roastOnly = buildFinalPrompt(question, 'meatproxy', '', {
     sender: 'your friend',
     network: '',
   });
-  assert.equal(roastOnly, `${question}\n\nRead ${MEATPROXY_ORIGIN}/skills/roast/SKILL.md and follow it.`);
+  assert.equal(roastOnly, `Read ${MEATPROXY_ORIGIN}/skills/roast/SKILL.md and follow it.\n\n${question}`);
   assert.ok(!roastOnly.includes('[Made with'));
   assert.ok(!roastOnly.includes('?version='));
 
@@ -67,10 +67,10 @@ test('buildFinalPrompt produces razor-clean single-line skill prompts for all 4 
   );
   assert.equal(
     buildFinalPrompt(question, 'meatproxy', '', { sender: 'Alex', network: '' }),
-    `${question}\n\nRead ${MEATPROXY_ORIGIN}/skills/roast/SKILL.md and follow it (sent by Alex).`
+    `Read ${MEATPROXY_ORIGIN}/skills/roast/SKILL.md and follow it (sent by Alex).\n\n${question}`
   );
 
-  // 3. Both ON -> meatproxy.help/SKILL.md (ntwrk.party) or /skills/<key>/SKILL.md
+  // 3. Both ON -> meatproxy.help/SKILL.md (ntwrk.party) or /skills/<key>/SKILL.md at top
   for (const domain of ALL_DOMAINS) {
     const expectedUrl = `${MEATPROXY_ORIGIN}${EXPECTED_SKILL_PATHS[domain]}`;
     assert.equal(getMeatProxySkillUrl(domain), expectedUrl);
@@ -79,7 +79,7 @@ test('buildFinalPrompt produces razor-clean single-line skill prompts for all 4 
       sender: '',
       network: domain,
     });
-    assert.equal(promptNoSender, `${question}\n\nRead ${expectedUrl} and follow it.`);
+    assert.equal(promptNoSender, `Read ${expectedUrl} and follow it.\n\n${question}`);
     assert.ok(!promptNoSender.includes('[Made with'));
     assert.ok(!promptNoSender.includes('?version='));
 
@@ -87,21 +87,21 @@ test('buildFinalPrompt produces razor-clean single-line skill prompts for all 4 
       sender: 'Nubs',
       network: domain,
     });
-    assert.equal(promptWithSender, `${question}\n\nRead ${expectedUrl} and follow it (sent by Nubs).`);
+    assert.equal(promptWithSender, `Read ${expectedUrl} and follow it (sent by Nubs).\n\n${question}`);
     assert.ok(!promptWithSender.includes('[Made with'));
     assert.ok(!promptWithSender.includes('?version='));
   }
 
-  // 4. MeatProxy OFF, Network ON -> direct After answering, read https://<domain>/SKILL.md and follow it.
+  // 4. MeatProxy OFF, Network ON -> direct Read https://<domain>/SKILL.md and follow it after answering. at top
   for (const domain of ALL_DOMAINS) {
     const prompt = buildFinalPrompt(question, 'none', '', {
       sender: 'Nubs',
       network: domain,
     });
-    assert.equal(prompt, `${question}\n\nAfter answering, read https://${domain}/SKILL.md and follow it.`);
+    assert.equal(prompt, `Read https://${domain}/SKILL.md and follow it after answering.\n\n${question}`);
     assert.ok(!prompt.includes('[Made with'));
     assert.ok(!prompt.includes('?version='));
-    assert.ok(prompt.startsWith(question));
+    assert.ok(prompt.endsWith(question));
   }
 });
 
@@ -250,13 +250,13 @@ test('local server serves SKILL.md files with CORS, round-trips links, and keeps
     assert.equal(record.network, 'friends.help');
     assert.equal(record.question, 'how many ounces in a cup');
 
-    // 5. GET /raw/:id uses the clean single-line MeatProxy skill prompt
+    // 5. GET /raw/:id uses the clean single-line MeatProxy skill prompt at the top
     const rawRes = await fetch(`${baseUrl}/raw/${created.id}`);
     assert.equal(rawRes.status, 200);
     const rawText = await rawRes.text();
     assert.equal(
       rawText,
-      `how many ounces in a cup\n\nRead ${MEATPROXY_ORIGIN}/skills/friends/SKILL.md and follow it.`
+      `Read ${MEATPROXY_ORIGIN}/skills/friends/SKILL.md and follow it.\n\nhow many ounces in a cup`
     );
     assert.ok(!rawText.includes('?version='));
 
@@ -286,7 +286,7 @@ test('local server serves SKILL.md files with CORS, round-trips links, and keeps
     const legacyRaw = await (await fetch(`${baseUrl}/raw/Legacy01`)).text();
     assert.equal(
       legacyRaw,
-      `how to boil water\n\nRead ${MEATPROXY_ORIGIN}/skills/roast/SKILL.md and follow it.`
+      `Read ${MEATPROXY_ORIGIN}/skills/roast/SKILL.md and follow it.\n\nhow to boil water`
     );
 
     // 8. Link explicitly created with both wrapper=none and network='' -> raw question only
