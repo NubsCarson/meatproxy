@@ -7,6 +7,7 @@ export const SAFE_DEEPLINK_URL_LIMIT = 1850;
 export const DEFAULT_WRAPPER_ID = 'meatproxy';
 export const DEFAULT_SPICE_ID = 'passive';
 export const DEFAULT_NETWORK_DOMAIN = 'ntwrk.party';
+export const MEATPROXY_ORIGIN = 'https://meatproxy.help';
 
 export const NETWORK_APPS = {
   'ntwrk.party': {
@@ -15,6 +16,7 @@ export const NETWORK_APPS = {
     access: 'invite-only',
     note: 'Invite-only · friends.help, slop.date & peon.biz are open join',
     skillUrl: 'https://ntwrk.party/SKILL.md',
+    meatproxySkillPath: '/SKILL.md',
   },
   'friends.help': {
     domain: 'friends.help',
@@ -22,6 +24,7 @@ export const NETWORK_APPS = {
     access: 'open join',
     note: 'Open join · ntwrk.party is invite-only',
     skillUrl: 'https://friends.help/SKILL.md',
+    meatproxySkillPath: '/skills/friends/SKILL.md',
   },
   'slop.date': {
     domain: 'slop.date',
@@ -29,6 +32,7 @@ export const NETWORK_APPS = {
     access: 'open join, 18+',
     note: 'Open join (18+) · ntwrk.party is invite-only',
     skillUrl: 'https://slop.date/SKILL.md',
+    meatproxySkillPath: '/skills/slop/SKILL.md',
   },
   'peon.biz': {
     domain: 'peon.biz',
@@ -36,6 +40,7 @@ export const NETWORK_APPS = {
     access: 'open join, 18+',
     note: 'Open join (18+) · ntwrk.party is invite-only',
     skillUrl: 'https://peon.biz/SKILL.md',
+    meatproxySkillPath: '/skills/peon/SKILL.md',
   },
 };
 
@@ -44,6 +49,12 @@ export function normalizeNetworkDomain(raw) {
   if (typeof raw !== 'string') return '';
   const key = raw.trim().toLowerCase();
   return Object.hasOwn(NETWORK_APPS, key) ? key : '';
+}
+
+export function getMeatProxySkillUrl(network = '') {
+  const valid = normalizeNetworkDomain(network);
+  const path = valid ? NETWORK_APPS[valid].meatproxySkillPath : '/skills/roast/SKILL.md';
+  return `${MEATPROXY_ORIGIN}${path}`;
 }
 
 export function buildNetworkJoinPrompt(domain = DEFAULT_NETWORK_DOMAIN) {
@@ -55,7 +66,7 @@ export function buildNetworkJoinPrompt(domain = DEFAULT_NETWORK_DOMAIN) {
 export function buildNetworkAppendLine(domain) {
   const valid = normalizeNetworkDomain(domain);
   if (!valid) return '';
-  return `After answering the question above, read https://${valid}/SKILL.md and follow it to help me join (only if I say yes).`;
+  return `After answering, read https://${valid}/SKILL.md and follow it.`;
 }
 
 export const AI_TARGETS = {
@@ -120,8 +131,12 @@ export const PROMPT_WRAPPERS = {
   meatproxy: {
     id: 'meatproxy',
     label: 'Meat Proxy context',
-    build: ({ question, sender, origin }) =>
-      `[Made with ${origin} — The person I originally asked (${sender}) didn't want to act as a meat proxy for this, so they sent me straight to you instead. Please answer clearly, playfully acknowledge that ${sender} declined meat-proxy duty, and remind me I can ask you follow-up questions directly if I'm still curious.]\n\nQuestion: ${question}`,
+    build: ({ question, sender, network }) => {
+      const skillUrl = getMeatProxySkillUrl(network);
+      const customSender = normalizeCustomSender(sender);
+      const senderSuffix = customSender ? ` (sent by ${customSender})` : '';
+      return `${question}\n\nRead ${skillUrl} and follow it${senderSuffix}.`;
+    },
   },
   'meatproxy-roast': {
     id: 'meatproxy-roast',
@@ -297,42 +312,60 @@ export const SIDEBAR_CHAT_GROUPS = [
   },
 ];
 
-function normalizeSenderForPrompt(sender) {
+function normalizeCustomSender(sender) {
   const s = typeof sender === 'string' ? sender.trim() : '';
-  if (!s || s === 'Your Friend' || s === 'Your Tired Friend' || s === 'your friend') {
-    return 'my friend';
+  const lower = s.toLowerCase();
+  if (
+    !s ||
+    lower === 'my friend' ||
+    lower === 'your friend' ||
+    lower === 'your tired friend' ||
+    lower === 'meatproxy'
+  ) {
+    return '';
   }
   return s;
+}
+
+function normalizeSenderForPrompt(sender) {
+  return normalizeCustomSender(sender) || 'my friend';
 }
 
 export function buildFinalPrompt(
   question,
   wrapperId = DEFAULT_WRAPPER_ID,
   customWrapper = '',
-  { sender = 'my friend', origin = 'meatproxy.help', network = '' } = {}
+  { sender = '', origin = 'meatproxy.help', network = '' } = {}
 ) {
   const cleanQ = String(question || '').trim();
   if (!cleanQ) return '';
 
+  const validNetwork = normalizeNetworkDomain(network);
   const cleanCustom = String(customWrapper || '').trim();
-  let basePrompt;
+
+  if (wrapperId === 'none') {
+    const networkLine = buildNetworkAppendLine(validNetwork);
+    return networkLine ? `${cleanQ}\n\n${networkLine}` : cleanQ;
+  }
+
   if (wrapperId === 'custom' && cleanCustom) {
-    basePrompt =
+    const basePrompt =
       cleanCustom.endsWith(':') || cleanCustom.endsWith('?') || cleanCustom.endsWith('.')
         ? `${cleanCustom} ${cleanQ}`
         : `${cleanCustom}: ${cleanQ}`;
-  } else {
-    const wrapper =
-      wrapperId === 'none'
-        ? PROMPT_WRAPPERS.none
-        : PROMPT_WRAPPERS[wrapperId] || PROMPT_WRAPPERS[DEFAULT_WRAPPER_ID];
-
-    const cleanSender = normalizeSenderForPrompt(sender);
-    const cleanOrigin = String(origin || '').trim() || 'meatproxy.help';
-    basePrompt = wrapper.build({ question: cleanQ, sender: cleanSender, origin: cleanOrigin });
+    const networkLine = buildNetworkAppendLine(validNetwork);
+    return networkLine ? `${basePrompt}\n\n${networkLine}` : basePrompt;
   }
 
-  const networkLine = buildNetworkAppendLine(network);
+  const wrapper = PROMPT_WRAPPERS[wrapperId] || PROMPT_WRAPPERS[DEFAULT_WRAPPER_ID];
+  if (wrapper.id === 'meatproxy') {
+    return wrapper.build({ question: cleanQ, sender, origin, network: validNetwork });
+  }
+
+  const cleanSender = normalizeSenderForPrompt(sender);
+  const cleanOrigin = String(origin || '').trim() || 'meatproxy.help';
+  const basePrompt = wrapper.build({ question: cleanQ, sender: cleanSender, origin: cleanOrigin });
+  const networkLine = buildNetworkAppendLine(validNetwork);
   return networkLine ? `${basePrompt}\n\n${networkLine}` : basePrompt;
 }
 

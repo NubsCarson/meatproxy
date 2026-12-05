@@ -75,6 +75,7 @@ const MIME_TYPES = {
   '.webp': 'image/webp',
   '.ico': 'image/x-icon',
   '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/plain; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8',
   '.woff2': 'font/woff2',
 };
@@ -773,9 +774,9 @@ async function handleStaticFile(req, res, reqPath) {
   const relLower = relPosix.toLowerCase();
   const segments = relLower.split('/').filter(Boolean);
 
-  // Never expose data/, server code, package metadata, or dotfiles via static serving
+  // Never expose data/, server code, package metadata, or dotfiles (except .well-known) via static serving
   if (
-    segments.some((seg) => seg.startsWith('.')) ||
+    segments.some((seg) => seg.startsWith('.') && seg !== '.well-known') ||
     segments[0] === 'data' ||
     segments[0] === 'node_modules' ||
     segments[0] === 'dist' ||
@@ -802,11 +803,22 @@ async function handleStaticFile(req, res, reqPath) {
       return;
     }
     const data = await fs.readFile(fullPath);
-    res.writeHead(200, {
-      'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-      'Cache-Control': 'no-cache',
+    const isAgentSkillAsset =
+      relPosix === 'SKILL.md' ||
+      /^skills\/[a-z0-9-]+\/SKILL\.md$/.test(relPosix) ||
+      relPosix === '.well-known/agent-skills/index.json';
+    const headers = {
+      'Content-Type':
+        relPosix.endsWith('SKILL.md')
+          ? 'text/plain; charset=utf-8'
+          : MIME_TYPES[ext] || 'application/octet-stream',
+      'Cache-Control': isAgentSkillAsset ? 'public, max-age=300' : 'no-cache',
       'X-Content-Type-Options': 'nosniff',
-    });
+    };
+    if (isAgentSkillAsset) {
+      headers['Access-Control-Allow-Origin'] = '*';
+    }
+    res.writeHead(200, headers);
     res.end(headOnly ? undefined : data);
   } catch (err) {
     if (err.code === 'ENOENT') {

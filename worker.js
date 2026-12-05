@@ -631,7 +631,7 @@ function isBlockedPath(reqPath) {
   const rawSegments = normalized.split('/').filter(Boolean);
 
   for (const seg of rawSegments) {
-    if (seg === '.' || seg === '..' || seg.startsWith('.')) {
+    if (seg === '.' || seg === '..' || (seg.startsWith('.') && seg !== '.well-known')) {
       return true;
     }
   }
@@ -815,6 +815,20 @@ async function handleStaticRequest(request, env, reqPath) {
 
   const assetRes = await env.ASSETS.fetch(request);
   if (assetRes.status !== 404) {
+    const cleanPath = reqPath.replace(/^\/+/, '');
+    const isSkillMd = cleanPath === 'SKILL.md' || /^skills\/[a-z0-9-]+\/SKILL\.md$/.test(cleanPath);
+    const isSkillIndex = cleanPath === '.well-known/agent-skills/index.json';
+    if (assetRes.ok && (isSkillMd || isSkillIndex)) {
+      const headers = new Headers(assetRes.headers);
+      headers.set('Content-Type', isSkillMd ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8');
+      headers.set('Cache-Control', 'public, max-age=300');
+      headers.set('Access-Control-Allow-Origin', '*');
+      headers.set('X-Content-Type-Options', 'nosniff');
+      return new Response(headOnly ? null : assetRes.body, {
+        status: assetRes.status,
+        headers,
+      });
+    }
     return assetRes;
   }
 

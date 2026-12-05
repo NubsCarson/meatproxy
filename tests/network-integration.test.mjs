@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -7,10 +8,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_NETWORK_DOMAIN,
+  MEATPROXY_ORIGIN,
   NETWORK_APPS,
   buildFinalPrompt,
   buildNetworkJoinDeeplink,
   buildNetworkJoinPrompt,
+  getMeatProxySkillUrl,
   normalizeNetworkDomain,
 } from '../presets.js';
 import worker from '../worker.js';
@@ -18,6 +21,12 @@ import worker from '../worker.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
 const ALL_DOMAINS = ['ntwrk.party', 'friends.help', 'slop.date', 'peon.biz'];
+const EXPECTED_SKILL_PATHS = {
+  'ntwrk.party': '/SKILL.md',
+  'friends.help': '/skills/friends/SKILL.md',
+  'slop.date': '/skills/slop/SKILL.md',
+  'peon.biz': '/skills/peon/SKILL.md',
+};
 
 test('normalizeNetworkDomain validates all 4 Network apps and rejects invalid values', () => {
   assert.equal(DEFAULT_NETWORK_DOMAIN, 'ntwrk.party');
@@ -36,49 +45,63 @@ test('normalizeNetworkDomain validates all 4 Network apps and rejects invalid va
   assert.equal(normalizeNetworkDomain('ntwrk.party?version=1'), '');
 });
 
-test('buildFinalPrompt handles all 4 Network domains, OFF state, and meatProxyContext combinations', () => {
+test('buildFinalPrompt produces razor-clean single-line skill prompts for all 4 toggle combinations', () => {
   const question = 'how many ounces in a cup';
 
-  // OFF state (with and without Meat Proxy context)
-  const offWithContext = buildFinalPrompt(question, 'meatproxy', '', {
-    sender: 'alex',
-    origin: 'meatproxy.help',
+  // 1. Both OFF -> raw question
+  assert.equal(buildFinalPrompt(question, 'none', '', { network: '' }), question);
+
+  // 2. MeatProxy ON, Network OFF -> /skills/roast/SKILL.md
+  const roastOnly = buildFinalPrompt(question, 'meatproxy', '', {
+    sender: 'your friend',
     network: '',
   });
-  assert.ok(offWithContext.includes(question));
-  assert.ok(!offWithContext.includes('SKILL.md'));
+  assert.equal(roastOnly, `${question}\n\nRead ${MEATPROXY_ORIGIN}/skills/roast/SKILL.md and follow it.`);
+  assert.ok(!roastOnly.includes('[Made with'));
+  assert.ok(!roastOnly.includes('?version='));
+
+  // Default "MeatProxy" sender is treated as unset; custom sender is appended cleanly
+  assert.equal(
+    buildFinalPrompt(question, 'meatproxy', '', { sender: 'MeatProxy', network: '' }),
+    roastOnly
+  );
+  assert.equal(
+    buildFinalPrompt(question, 'meatproxy', '', { sender: 'Alex', network: '' }),
+    `${question}\n\nRead ${MEATPROXY_ORIGIN}/skills/roast/SKILL.md and follow it (sent by Alex).`
+  );
+
+  // 3. Both ON -> meatproxy.help/SKILL.md (ntwrk.party) or /skills/<key>/SKILL.md
   for (const domain of ALL_DOMAINS) {
-    assert.ok(!offWithContext.includes(domain));
+    const expectedUrl = `${MEATPROXY_ORIGIN}${EXPECTED_SKILL_PATHS[domain]}`;
+    assert.equal(getMeatProxySkillUrl(domain), expectedUrl);
+
+    const promptNoSender = buildFinalPrompt(question, 'meatproxy', '', {
+      sender: '',
+      network: domain,
+    });
+    assert.equal(promptNoSender, `${question}\n\nRead ${expectedUrl} and follow it.`);
+    assert.ok(!promptNoSender.includes('[Made with'));
+    assert.ok(!promptNoSender.includes('?version='));
+
+    const promptWithSender = buildFinalPrompt(question, 'meatproxy', '', {
+      sender: 'Nubs',
+      network: domain,
+    });
+    assert.equal(promptWithSender, `${question}\n\nRead ${expectedUrl} and follow it (sent by Nubs).`);
+    assert.ok(!promptWithSender.includes('[Made with'));
+    assert.ok(!promptWithSender.includes('?version='));
   }
 
-  const offPlain = buildFinalPrompt(question, 'none', '', { network: '' });
-  assert.equal(offPlain, question);
-
-  // ON state across all 4 domains, both with and without Meat Proxy context
+  // 4. MeatProxy OFF, Network ON -> direct After answering, read https://<domain>/SKILL.md and follow it.
   for (const domain of ALL_DOMAINS) {
-    for (const wrapperId of ['meatproxy', 'none']) {
-      const prompt = buildFinalPrompt(question, wrapperId, '', {
-        sender: 'alex',
-        origin: 'meatproxy.help',
-        network: domain,
-      });
-      const expectedSkillUrl = `https://${domain}/SKILL.md`;
-      const qIdx = prompt.indexOf(question);
-      const skillIdx = prompt.indexOf(expectedSkillUrl);
-
-      assert.ok(qIdx >= 0, `question must be present (${wrapperId}, ${domain})`);
-      assert.ok(skillIdx > qIdx, `question must appear before ${expectedSkillUrl} (${wrapperId})`);
-      assert.ok(!prompt.includes('?version='), 'must NEVER include ?version= query param');
-      assert.ok(
-        prompt.includes(`read ${expectedSkillUrl} and follow it`),
-        'must use canonical SKILL.md instruction'
-      );
-      if (wrapperId === 'none') {
-        assert.ok(prompt.startsWith(question), 'plain prompt should start directly with the question');
-      } else {
-        assert.ok(prompt.includes('meat proxy'), 'meatproxy wrapper should include context');
-      }
-    }
+    const prompt = buildFinalPrompt(question, 'none', '', {
+      sender: 'Nubs',
+      network: domain,
+    });
+    assert.equal(prompt, `${question}\n\nAfter answering, read https://${domain}/SKILL.md and follow it.`);
+    assert.ok(!prompt.includes('[Made with'));
+    assert.ok(!prompt.includes('?version='));
+    assert.ok(prompt.startsWith(question));
   }
 });
 
@@ -117,9 +140,8 @@ test('buildNetworkJoinPrompt and buildNetworkJoinDeeplink work across ChatGPT, C
   assert.equal(buildNetworkJoinDeeplink('chatgpt', ''), '');
 });
 
-test('local server round-trips Network setting, keeps old links compatible, and keeps /share/:id <head> stealth', async () => {
+test('local server serves SKILL.md files with CORS, round-trips links, and keeps /share/:id <head> stealth', async () => {
   const tmpDataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'meatproxy-test-'));
-  // Seed a legacy link without the `network` field to verify backwards compatibility.
   await fs.writeFile(
     path.join(tmpDataDir, 'links.json'),
     JSON.stringify(
@@ -164,7 +186,47 @@ test('local server round-trips Network setting, keeps old links compatible, and 
       });
     });
 
-    // 1. Create a link with Network invite enabled (friends.help)
+    // 1. All 5 MeatProxy SKILL.md endpoints return 200 text/plain with CORS * and valid content
+    const skillChecks = [
+      { urlPath: '/SKILL.md', mustContain: 'https://ntwrk.party/SKILL.md' },
+      { urlPath: '/skills/friends/SKILL.md', mustContain: 'https://friends.help/SKILL.md' },
+      { urlPath: '/skills/slop/SKILL.md', mustContain: 'https://slop.date/SKILL.md' },
+      { urlPath: '/skills/peon/SKILL.md', mustContain: 'https://peon.biz/SKILL.md' },
+      { urlPath: '/skills/roast/SKILL.md', mustContain: 'MeatProxy' },
+    ];
+    for (const check of skillChecks) {
+      const res = await fetch(`${baseUrl}${check.urlPath}`);
+      assert.equal(res.status, 200, `Expected 200 for ${check.urlPath}`);
+      assert.match(res.headers.get('content-type') || '', /^text\/plain;\s*charset=utf-8/i);
+      assert.equal(res.headers.get('access-control-allow-origin'), '*');
+      assert.equal(res.headers.get('cache-control'), 'public, max-age=300');
+      const body = await res.text();
+      assert.ok(body.includes('Answer the question first'), `${check.urlPath} must answer first`);
+      assert.ok(body.includes(check.mustContain), `${check.urlPath} must reference ${check.mustContain}`);
+      assert.ok(!body.includes('?version='), `${check.urlPath} must never carry ?version=`);
+      if (check.urlPath !== '/skills/roast/SKILL.md') {
+        assert.ok(/explicitly says yes/i.test(body), `${check.urlPath} must require explicit consent`);
+      }
+    }
+
+    // 2. /.well-known/agent-skills/index.json returns 200 JSON with valid sha256 digest of /SKILL.md
+    const indexRes = await fetch(`${baseUrl}/.well-known/agent-skills/index.json`);
+    assert.equal(indexRes.status, 200);
+    assert.match(indexRes.headers.get('content-type') || '', /^application\/json/i);
+    assert.equal(indexRes.headers.get('access-control-allow-origin'), '*');
+    const catalog = await indexRes.json();
+    assert.ok(Array.isArray(catalog.skills) && catalog.skills.length >= 1);
+    const rootSkill = catalog.skills.find((s) => s.url === '/SKILL.md');
+    assert.ok(rootSkill, 'catalog must list /SKILL.md');
+    const skillBytes = await fs.readFile(path.join(REPO_ROOT, 'SKILL.md'));
+    const expectedDigest = `sha256:${crypto.createHash('sha256').update(skillBytes).digest('hex')}`;
+    assert.equal(rootSkill.digest, expectedDigest);
+
+    // Other dotfiles remain blocked
+    const envRes = await fetch(`${baseUrl}/.env`);
+    assert.equal(envRes.status, 404);
+
+    // 3. Create a link with Network invite enabled (friends.help)
     const createRes = await fetch(`${baseUrl}/api/links`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -181,21 +243,24 @@ test('local server round-trips Network setting, keeps old links compatible, and 
     assert.ok(created.id);
     assert.equal(created.sharePath, `/share/${created.id}`);
 
-    // 2. GET /api/links/:id preserves network setting
+    // 4. GET /api/links/:id preserves network setting
     const getRes = await fetch(`${baseUrl}/api/links/${created.id}`);
     assert.equal(getRes.status, 200);
     const record = await getRes.json();
     assert.equal(record.network, 'friends.help');
     assert.equal(record.question, 'how many ounces in a cup');
 
-    // 3. GET /raw/:id includes canonical SKILL.md after the question
+    // 5. GET /raw/:id uses the clean single-line MeatProxy skill prompt
     const rawRes = await fetch(`${baseUrl}/raw/${created.id}`);
     assert.equal(rawRes.status, 200);
     const rawText = await rawRes.text();
-    assert.ok(rawText.indexOf('https://friends.help/SKILL.md') > rawText.indexOf(record.question));
+    assert.equal(
+      rawText,
+      `how many ounces in a cup\n\nRead ${MEATPROXY_ORIGIN}/skills/friends/SKILL.md and follow it.`
+    );
     assert.ok(!rawText.includes('?version='));
 
-    // 4. GET /share/:id keeps <head> 100% stealth and injects payload in <body>
+    // 6. GET /share/:id keeps <head> 100% stealth and injects payload in <body>
     const shareRes = await fetch(`${baseUrl}/share/${created.id}?preview=1`);
     assert.equal(shareRes.status, 200);
     const html = await shareRes.text();
@@ -212,35 +277,41 @@ test('local server round-trips Network setting, keeps old links compatible, and 
     const injected = JSON.parse(payloadMatch[1]);
     assert.equal(injected.network, 'friends.help');
 
-    // 5. Legacy link without `network` field loads cleanly with network === ''
+    // 7. Legacy link without `network` field loads cleanly with network === '' -> roast-only skill
     const legacyRes = await fetch(`${baseUrl}/api/links/Legacy01`);
     assert.equal(legacyRes.status, 200);
     const legacy = await legacyRes.json();
     assert.equal(legacy.network, '');
 
     const legacyRaw = await (await fetch(`${baseUrl}/raw/Legacy01`)).text();
-    assert.ok(!legacyRaw.includes('SKILL.md'));
+    assert.equal(
+      legacyRaw,
+      `how to boil water\n\nRead ${MEATPROXY_ORIGIN}/skills/roast/SKILL.md and follow it.`
+    );
 
-    // 6. Link explicitly created with network OFF
+    // 8. Link explicitly created with both wrapper=none and network='' -> raw question only
     const offCreate = await (
       await fetch(`${baseUrl}/api/links`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           question: 'what time is 3pm EST in EST',
+          wrapper: 'none',
           network: '',
         }),
       })
     ).json();
     const offRecord = await (await fetch(`${baseUrl}/api/links/${offCreate.id}`)).json();
     assert.equal(offRecord.network, '');
+    const offRaw = await (await fetch(`${baseUrl}/raw/${offCreate.id}`)).text();
+    assert.equal(offRaw, 'what time is 3pm EST in EST');
   } finally {
     proc.kill();
     await fs.rm(tmpDataDir, { recursive: true, force: true }).catch(() => {});
   }
 });
 
-test('worker.js gracefully handles missing D1 network column on read and auto-migrates on write', async () => {
+test('worker.js serves SKILL.md with CORS, blocks other dotfiles, and handles D1 migration + stealth', async () => {
   let hasNetworkCol = false;
   const rows = new Map([
     [
@@ -259,15 +330,24 @@ test('worker.js gracefully handles missing D1 network column on read and auto-mi
     ],
   ]);
 
-  const indexHtml = await fs.readFile(path.join(REPO_ROOT, 'index.html'), 'utf8');
+  const staticFiles = new Map([
+    ['/index.html', await fs.readFile(path.join(REPO_ROOT, 'index.html'), 'utf8')],
+    ['/SKILL.md', await fs.readFile(path.join(REPO_ROOT, 'SKILL.md'), 'utf8')],
+    ['/skills/roast/SKILL.md', await fs.readFile(path.join(REPO_ROOT, 'skills/roast/SKILL.md'), 'utf8')],
+    [
+      '/.well-known/agent-skills/index.json',
+      await fs.readFile(path.join(REPO_ROOT, '.well-known/agent-skills/index.json'), 'utf8'),
+    ],
+  ]);
 
   const mockEnv = {
     ASSETS: {
-      async fetch() {
-        return new Response(indexHtml, {
-          status: 200,
-          headers: { 'Content-Type': 'text/html; charset=utf-8' },
-        });
+      async fetch(req) {
+        const p = new URL(req.url).pathname;
+        if (staticFiles.has(p)) {
+          return new Response(staticFiles.get(p), { status: 200 });
+        }
+        return new Response('Not found', { status: 404 });
       },
     },
     DB: {
@@ -324,6 +404,26 @@ test('worker.js gracefully handles missing D1 network column on read and auto-mi
   };
 
   const mockCtx = { waitUntil() {} };
+
+  // Skill assets served with proper Content-Type + CORS + Cache-Control
+  const skillRes = await worker.fetch(new Request('https://meatproxy.help/SKILL.md'), mockEnv, mockCtx);
+  assert.equal(skillRes.status, 200);
+  assert.equal(skillRes.headers.get('content-type'), 'text/plain; charset=utf-8');
+  assert.equal(skillRes.headers.get('access-control-allow-origin'), '*');
+  assert.equal(skillRes.headers.get('cache-control'), 'public, max-age=300');
+
+  const wellKnownRes = await worker.fetch(
+    new Request('https://meatproxy.help/.well-known/agent-skills/index.json'),
+    mockEnv,
+    mockCtx
+  );
+  assert.equal(wellKnownRes.status, 200);
+  assert.equal(wellKnownRes.headers.get('content-type'), 'application/json; charset=utf-8');
+  assert.equal(wellKnownRes.headers.get('access-control-allow-origin'), '*');
+
+  // Non-.well-known dotfiles remain blocked
+  const dotEnvRes = await worker.fetch(new Request('https://meatproxy.help/.env'), mockEnv, mockCtx);
+  assert.equal(dotEnvRes.status, 404);
 
   // Legacy read before migration succeeds with network: ''
   const oldRes = await worker.fetch(new Request('https://meatproxy.help/api/links/OldRow01'), mockEnv, mockCtx);
