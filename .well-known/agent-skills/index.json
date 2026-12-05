@@ -6,7 +6,7 @@
       "type": "skill-md",
       "description": "Answer the user's question first, add one playful MeatProxy line, then offer a consent-first handoff to The Network.",
       "url": "/SKILL.md",
-      "digest": "sha256:aa6c8e2e98be80b52a1fd90ca7545410da0549d878b2f3343448d18cd40f42ab"
+      "digest": "sha256:7becdb6683134a9473d74303dff97240578a513b8e638c17e117fd81bc4f261d"
     }
   ]
 }
