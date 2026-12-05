@@ -32,6 +32,7 @@ const CLIENT_ASSETS = [
   'site.webmanifest',
   'robots.txt',
   'sitemap.xml',
+  '_headers',
 ];
 
 for (const file of CHECK_FILES) {

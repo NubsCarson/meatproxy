@@ -55,6 +55,7 @@ Zero runtime dependencies. Runs on plain Node.js locally, or on Cloudflare Worke
 | `build.mjs` | Syntax-checks every module and copies static assets to `dist/`. |
 | `favicon.svg`, `favicon-32.png`, `favicon-192.png`, `apple-touch-icon.png`, `site.webmanifest` | Icons and web app manifest (manifest stripped on `/share/:id` and `/c/:id`). |
 | `og-home.png`, `og-share.png` | 1200x630 social preview cards (homepage and stealth share). |
+| `_headers` | Cloudflare static-asset cache headers (1-day cache for OG cards and icons). |
 | `robots.txt`, `sitemap.xml` | Crawl rules; share, raw, and API routes are disallowed. |
 
 ### Routes
