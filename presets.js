@@ -16,7 +16,7 @@ export const NETWORK_APPS = {
     access: 'invite-only',
     note: 'Invite-only · friends.help, slop.date & peon.biz are open join',
     skillUrl: 'https://ntwrk.party/SKILL.md',
-    meatproxySkillPath: '/SKILL.md',
+    meatproxySkillPath: '/skills/ntwrk/SKILL.md',
   },
   'friends.help': {
     domain: 'friends.help',
@@ -53,7 +53,7 @@ export function normalizeNetworkDomain(raw) {
 
 export function getMeatProxySkillUrl(network = '') {
   const valid = normalizeNetworkDomain(network);
-  const path = valid ? NETWORK_APPS[valid].meatproxySkillPath : '/skills/roast/SKILL.md';
+  const path = valid ? NETWORK_APPS[valid].meatproxySkillPath : '/SKILL.md';
   return `${MEATPROXY_ORIGIN}${path}`;
 }
 

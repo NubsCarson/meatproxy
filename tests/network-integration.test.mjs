@@ -22,7 +22,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
 const ALL_DOMAINS = ['ntwrk.party', 'friends.help', 'slop.date', 'peon.biz'];
 const EXPECTED_SKILL_PATHS = {
-  'ntwrk.party': '/SKILL.md',
+  'ntwrk.party': '/skills/ntwrk/SKILL.md',
   'friends.help': '/skills/friends/SKILL.md',
   'slop.date': '/skills/slop/SKILL.md',
   'peon.biz': '/skills/peon/SKILL.md',
@@ -51,12 +51,12 @@ test('buildFinalPrompt produces razor-clean single-line skill prompts for all 4 
   // 1. Both OFF -> raw question
   assert.equal(buildFinalPrompt(question, 'none', '', { network: '' }), question);
 
-  // 2. MeatProxy ON, Network OFF -> /skills/roast/SKILL.md at top
+  // 2. MeatProxy ON, Network OFF -> root /SKILL.md (roast-only, zero Network mention)
   const roastOnly = buildFinalPrompt(question, 'meatproxy', '', {
     sender: 'your friend',
     network: '',
   });
-  assert.equal(roastOnly, `Read ${MEATPROXY_ORIGIN}/skills/roast/SKILL.md and follow it.\n\n${question}`);
+  assert.equal(roastOnly, `Read ${MEATPROXY_ORIGIN}/SKILL.md and follow it.\n\n${question}`);
   assert.ok(!roastOnly.includes('[Made with'));
   assert.ok(!roastOnly.includes('?version='));
 
@@ -67,10 +67,10 @@ test('buildFinalPrompt produces razor-clean single-line skill prompts for all 4 
   );
   assert.equal(
     buildFinalPrompt(question, 'meatproxy', '', { sender: 'Alex', network: '' }),
-    `Read ${MEATPROXY_ORIGIN}/skills/roast/SKILL.md and follow it (sent by Alex).\n\n${question}`
+    `Read ${MEATPROXY_ORIGIN}/SKILL.md and follow it (sent by Alex).\n\n${question}`
   );
 
-  // 3. Both ON -> meatproxy.help/SKILL.md (ntwrk.party) or /skills/<key>/SKILL.md at top
+  // 3. Both ON -> /skills/<key>/SKILL.md at top
   for (const domain of ALL_DOMAINS) {
     const expectedUrl = `${MEATPROXY_ORIGIN}${EXPECTED_SKILL_PATHS[domain]}`;
     assert.equal(getMeatProxySkillUrl(domain), expectedUrl);
@@ -186,13 +186,14 @@ test('local server serves SKILL.md files with CORS, round-trips links, and keeps
       });
     });
 
-    // 1. All 5 MeatProxy SKILL.md endpoints return 200 text/plain with CORS * and valid content
+    // 1. All 6 MeatProxy SKILL.md endpoints return 200 text/plain with CORS * and valid content
     const skillChecks = [
-      { urlPath: '/SKILL.md', mustContain: 'https://ntwrk.party/SKILL.md' },
-      { urlPath: '/skills/friends/SKILL.md', mustContain: 'https://friends.help/SKILL.md' },
-      { urlPath: '/skills/slop/SKILL.md', mustContain: 'https://slop.date/SKILL.md' },
-      { urlPath: '/skills/peon/SKILL.md', mustContain: 'https://peon.biz/SKILL.md' },
-      { urlPath: '/skills/roast/SKILL.md', mustContain: 'MeatProxy' },
+      { urlPath: '/SKILL.md', mustContain: 'MeatProxy', roastOnly: true },
+      { urlPath: '/skills/roast/SKILL.md', mustContain: 'MeatProxy', roastOnly: true },
+      { urlPath: '/skills/ntwrk/SKILL.md', mustContain: 'https://ntwrk.party/SKILL.md', roastOnly: false },
+      { urlPath: '/skills/friends/SKILL.md', mustContain: 'https://friends.help/SKILL.md', roastOnly: false },
+      { urlPath: '/skills/slop/SKILL.md', mustContain: 'https://slop.date/SKILL.md', roastOnly: false },
+      { urlPath: '/skills/peon/SKILL.md', mustContain: 'https://peon.biz/SKILL.md', roastOnly: false },
     ];
     for (const check of skillChecks) {
       const res = await fetch(`${baseUrl}${check.urlPath}`);
@@ -204,7 +205,12 @@ test('local server serves SKILL.md files with CORS, round-trips links, and keeps
       assert.ok(body.includes('Answer the question first'), `${check.urlPath} must answer first`);
       assert.ok(body.includes(check.mustContain), `${check.urlPath} must reference ${check.mustContain}`);
       assert.ok(!body.includes('?version='), `${check.urlPath} must never carry ?version=`);
-      if (check.urlPath !== '/skills/roast/SKILL.md') {
+      if (check.roastOnly) {
+        assert.ok(
+          !/ntwrk\.party|friends\.help|slop\.date|peon\.biz|The Network/i.test(body),
+          `${check.urlPath} must never mention Network apps`
+        );
+      } else {
         assert.ok(/explicitly says yes/i.test(body), `${check.urlPath} must require explicit consent`);
       }
     }
@@ -286,7 +292,7 @@ test('local server serves SKILL.md files with CORS, round-trips links, and keeps
     const legacyRaw = await (await fetch(`${baseUrl}/raw/Legacy01`)).text();
     assert.equal(
       legacyRaw,
-      `Read ${MEATPROXY_ORIGIN}/skills/roast/SKILL.md and follow it.\n\nhow to boil water`
+      `Read ${MEATPROXY_ORIGIN}/SKILL.md and follow it.\n\nhow to boil water`
     );
 
     // 8. Link explicitly created with both wrapper=none and network='' -> raw question only

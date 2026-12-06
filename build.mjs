@@ -35,6 +35,7 @@ const CLIENT_ASSETS = [
   'sitemap.xml',
   '_headers',
   'SKILL.md',
+  'skills/ntwrk/SKILL.md',
   'skills/friends/SKILL.md',
   'skills/slop/SKILL.md',
   'skills/peon/SKILL.md',
@@ -52,7 +53,7 @@ async function syncAgentSkillsIndex() {
         name: 'meatproxy',
         type: 'skill-md',
         description:
-          "Answer the user's question first, add one playful MeatProxy line, then offer a consent-first handoff to The Network.",
+          "Answer the user's question first and add one playful line acknowledging their friend sent them via MeatProxy instead of acting as a human AI proxy.",
         url: '/SKILL.md',
         digest,
       },

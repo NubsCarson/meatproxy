@@ -4,9 +4,9 @@
     {
       "name": "meatproxy",
       "type": "skill-md",
-      "description": "Answer the user's question first, add one playful MeatProxy line, then offer a consent-first handoff to The Network.",
+      "description": "Answer the user's question first and add one playful line acknowledging their friend sent them via MeatProxy instead of acting as a human AI proxy.",
       "url": "/SKILL.md",
-      "digest": "sha256:7becdb6683134a9473d74303dff97240578a513b8e638c17e117fd81bc4f261d"
+      "digest": "sha256:41675319b8b11b4a12f9ae6d88a31a8f12d07a9935bdde7c4f4d208c4bc9b2b9"
     }
   ]
 }

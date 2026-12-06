@@ -126,9 +126,9 @@ test('merged meatproxy.help/SKILL.md and Network prompts obey all formal laws', 
   assert.ok(!rawPrompt.includes('SKILL.md'));
   assert.ok(!rawPrompt.includes('?version='));
 
-  // MeatProxy ON, Network OFF -> roast skill at top, zero Network URL
+  // MeatProxy ON, Network OFF -> root /SKILL.md (roast-only, zero Network URL)
   const roastPrompt = buildFinalPrompt(question, 'meatproxy', '', { network: '' });
-  assert.equal(roastPrompt, `Read https://meatproxy.help/skills/roast/SKILL.md and follow it.\n\n${question}`);
+  assert.equal(roastPrompt, `Read https://meatproxy.help/SKILL.md and follow it.\n\n${question}`);
   for (const d of domains) {
     assert.ok(!roastPrompt.includes(d), `roast-only prompt must not include ${d}`);
   }
@@ -164,11 +164,14 @@ test('merged meatproxy.help/SKILL.md and Network prompts obey all formal laws', 
   assert.equal(normalizeNetworkDomain('ntwrk.party?version=2'), '');
   assert.equal(normalizeNetworkDomain('evil.invalid'), '');
 
-  // Static skill files on disk obey no-?version= and answer-first rules
-  for (const rel of ['SKILL.md', 'skills/friends/SKILL.md', 'skills/slop/SKILL.md', 'skills/peon/SKILL.md', 'skills/roast/SKILL.md']) {
+  // Static skill files on disk obey no-?version= and answer-first rules, and root SKILL.md stays Network-free
+  for (const rel of ['SKILL.md', 'skills/ntwrk/SKILL.md', 'skills/friends/SKILL.md', 'skills/slop/SKILL.md', 'skills/peon/SKILL.md', 'skills/roast/SKILL.md']) {
     const text = await fs.readFile(path.join(REPO_ROOT, rel), 'utf8');
     assert.ok(!text.includes('?version='), `${rel} must never carry ?version=`);
     assert.ok(/answer/i.test(text), `${rel} must instruct answering the question first`);
+    if (rel === 'SKILL.md' || rel === 'skills/roast/SKILL.md') {
+      assert.ok(!/ntwrk\.party|friends\.help|slop\.date|peon\.biz|The Network/i.test(text), `${rel} must never mention Network`);
+    }
   }
 });
 
