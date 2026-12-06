@@ -10,6 +10,7 @@ Someone texts you a question they could have asked ChatGPT. Paste it into MeatPr
 
 - **Live:** [meatproxy.help](https://meatproxy.help)
 - **Example link:** [meatproxy.help/share/Ux7ob2F8](https://meatproxy.help/share/Ux7ob2F8)
+- **Promo video:** [marketing/meatproxy-promo.mp4](marketing/meatproxy-promo.mp4)
 
 Zero runtime dependencies. Runs on plain Node.js locally, or on Cloudflare Workers + D1 in production.
 
@@ -55,6 +56,7 @@ Zero runtime dependencies. Runs on plain Node.js locally, or on Cloudflare Worke
 | `build.mjs` | Syntax-checks every module and copies static assets to `dist/`. |
 | `favicon.svg`, `favicon-32.png`, `favicon-192.png`, `apple-touch-icon.png`, `site.webmanifest` | Icons and web app manifest (manifest stripped on `/share/:id` and `/c/:id`). |
 | `og-home.png`, `og-share.png` | 1200x630 social preview cards (homepage and stealth share). |
+| `marketing/` | 1080p promo video (`meatproxy-promo.mp4`), high-res logos (`logo.jpg`, `logo-cursor.jpg`), and launch tweet assets (`launch-tweet.jpg`, `tweet.png`, `tweet.html`, `tweet.txt`). |
 | `_headers` | Cloudflare static-asset cache headers (1-day cache for OG cards and icons). |
 | `robots.txt`, `sitemap.xml` | Crawl rules; share, raw, and API routes are disallowed. |
 
